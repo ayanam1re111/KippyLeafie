@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     session_ttl_days: int = 30
     cookie_secure: bool = False
 
+    llm_api_key: str = ""
+    llm_base_url: str = "https://api.deepseek.com"
+    llm_model: str = "deepseek-flash"
+    llm_timeout_seconds: float = 60.0
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def parse_cors_origins(cls, value: object) -> object:

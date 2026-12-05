@@ -1,62 +1,276 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import MarginNav from '../components/MarginNav';
-import { aiSessionSeed } from '../data/aiSessions';
+import {
+  agentApi,
+  ApiRequestError,
+  type ApiCitation,
+  type ApiConversation,
+  type ApiMessage,
+  type StreamHandler,
+} from '../lib/api';
+import { useAuth } from '../lib/auth';
+import { useI18n, type Locale } from '../lib/i18n';
 import '../styles/home.css';
 
-type ChatMessage = {
-  id: number;
-  role: 'user' | 'ai';
-  text: string;
+type ChatEntry = {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  citations: ApiCitation[] | null;
+  status: 'streaming' | 'complete' | 'error';
 };
 
-function makeReply(input: string): string {
-  const value = input.toLowerCase();
-  if (value.includes('attention')) return 'Attention seems to keep changing scale in your archive — sometimes it is a way of seeing, sometimes a form of care, and sometimes the thing that lets an older idea become useful again.';
-  if (value.includes('memory') || value.includes('remember')) return 'Your notes keep treating memory less like storage and more like revisiting. The important part is not whether you remember everything, but whether you can return to the same idea with a different mind.';
-  if (value.includes('book') || value.includes('read')) return 'That sounds like a reading question. Once the model is connected, I can answer from your archive and place the relevant sources directly inside the reply.';
-  if (value.includes('write') || value.includes('writing')) return 'Writing appears in your archive as a way of finding out what you think. The page is not only recording the idea — it is helping the idea become visible.';
-  return 'I can work with that. Right now I am using the archive’s visual and interaction shell; once the real model is connected, this space can answer freely and cite the relevant margins inside the conversation.';
+type Notice = 'not_configured' | 'generic' | null;
+
+function toEntry(message: ApiMessage): ChatEntry {
+  return {
+    id: message.id,
+    role: message.role === 'user' ? 'user' : 'assistant',
+    content: message.content,
+    citations: message.citations,
+    status: message.status === 'error' ? 'error' : 'complete',
+  };
+}
+
+function formatConversationDate(iso: string, locale: Locale): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    return date.toLocaleDateString(locale === 'zh-CN' ? 'zh-CN' : 'en-GB', {
+      month: 'short',
+      day: 'numeric',
+    });
+  } catch {
+    return '';
+  }
 }
 
 export default function MarginAI() {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const navigate = useNavigate();
+  const { status } = useAuth();
+  const { t, locale } = useI18n();
+
+  const [conversations, setConversations] = useState<ApiConversation[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [entries, setEntries] = useState<ChatEntry[]>([]);
   const [input, setInput] = useState('');
-  const [isThinking, setIsThinking] = useState(false);
-  const [activeChat, setActiveChat] = useState(0);
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [listLoading, setListLoading] = useState(status === 'loading');
+  const [detailLoading, setDetailLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const timer = useRef<number | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const isAuthenticated = status === 'authenticated';
 
   useEffect(() => {
-    document.title = 'Margin AI. — MARGIN / AI';
+    document.title = `${t('ai.title')} — MARGIN / AI`;
+  }, [t]);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setConversations([]);
+      setEntries([]);
+      setActiveId(null);
+      setListLoading(status === 'loading');
+      return;
+    }
+    let active = true;
+    setListLoading(true);
+    agentApi
+      .list()
+      .then((items) => {
+        if (!active) return;
+        setConversations(items);
+        setListLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setConversations([]);
+        setListLoading(false);
+      });
     return () => {
-      if (timer.current !== null) window.clearTimeout(timer.current);
+      active = false;
     };
-  }, []);
+  }, [isAuthenticated, status]);
+
+  useEffect(() => {
+    if (!activeId) {
+      setEntries([]);
+      return;
+    }
+    let active = true;
+    setDetailLoading(true);
+    setNotice(null);
+    agentApi
+      .get(activeId)
+      .then((conversation) => {
+        if (!active) return;
+        setEntries(conversation.messages.map(toEntry));
+        setDetailLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setEntries([]);
+        setDetailLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeId]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  }, [messages, isThinking]);
+  }, [entries, pending, notice]);
 
-  const newChat = () => {
-    setMessages([]);
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  const newChat = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setPending(false);
+    setActiveId(null);
+    setEntries([]);
     setInput('');
-    setActiveChat(0);
-  };
+    setNotice(null);
+  }, []);
 
-  const send = () => {
+  const selectConversation = useCallback(
+    (id: string) => {
+      if (pending) return;
+      setActiveId(id);
+    },
+    [pending],
+  );
+
+  const send = useCallback(async () => {
     const text = input.trim();
-    if (!text || isThinking) return;
-    setMessages([{ id: Date.now(), role: 'user', text }]);
+    if (!text || pending) return;
+    if (!isAuthenticated) {
+      setNotice('generic');
+      return;
+    }
+
     setInput('');
-    setIsThinking(true);
-    timer.current = window.setTimeout(() => {
-      setMessages([
-        { id: Date.now(), role: 'user', text },
-        { id: Date.now() + 1, role: 'ai', text: makeReply(text) },
-      ]);
-      setIsThinking(false);
-    }, 700);
-  };
+    setNotice(null);
+    setPending(true);
+
+    const assistantId = `local-ai-${Date.now()}`;
+    const userEntry: ChatEntry = {
+      id: `local-user-${Date.now()}`,
+      role: 'user',
+      content: text,
+      citations: null,
+      status: 'complete',
+    };
+    const assistantEntry: ChatEntry = {
+      id: assistantId,
+      role: 'assistant',
+      content: '',
+      citations: null,
+      status: 'streaming',
+    };
+    setEntries((current) => [...current, userEntry, assistantEntry]);
+
+    let conversationId = activeId;
+    if (!conversationId) {
+      try {
+        const conversation = await agentApi.create();
+        conversationId = conversation.id;
+        setActiveId(conversation.id);
+        setConversations((current) => [conversation, ...current]);
+      } catch (err) {
+        setPending(false);
+        setNotice('generic');
+        setEntries((current) =>
+          current.map((entry) =>
+            entry.id === assistantId
+              ? { ...entry, content: err instanceof Error ? err.message : t('ai.error_generic'), status: 'error' }
+              : entry,
+          ),
+        );
+        return;
+      }
+    }
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const onEvent: StreamHandler = (event, data) => {
+      if (event === 'citations') {
+        const items = Array.isArray(data.items) ? (data.items as ApiCitation[]) : [];
+        setEntries((current) =>
+          current.map((entry) => (entry.id === assistantId ? { ...entry, citations: items } : entry)),
+        );
+        return;
+      }
+      if (event === 'message') {
+        const delta = typeof data.delta === 'string' ? data.delta : '';
+        if (!delta) return;
+        setEntries((current) =>
+          current.map((entry) =>
+            entry.id === assistantId ? { ...entry, content: entry.content + delta } : entry,
+          ),
+        );
+        return;
+      }
+      if (event === 'error') {
+        const message = typeof data.message === 'string' ? data.message : t('ai.error_generic');
+        setNotice('generic');
+        setEntries((current) =>
+          current.map((entry) =>
+            entry.id === assistantId ? { ...entry, content: message, status: 'error' } : entry,
+          ),
+        );
+        return;
+      }
+      if (event === 'done') {
+        const messageId = typeof data.message_id === 'string' ? data.message_id : assistantId;
+        setEntries((current) =>
+          current.map((entry) =>
+            entry.id === assistantId ? { ...entry, id: messageId, status: 'complete' } : entry,
+          ),
+        );
+      }
+    };
+
+    try {
+      await agentApi.send(conversationId, text, onEvent, controller.signal);
+      agentApi.list().then(setConversations).catch(() => {});
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      if (err instanceof ApiRequestError && err.code === 'AI_NOT_CONFIGURED') {
+        setNotice('not_configured');
+        setEntries((current) => current.filter((entry) => entry.id !== assistantId));
+      } else {
+        setNotice('generic');
+        setEntries((current) =>
+          current.map((entry) =>
+            entry.id === assistantId
+              ? {
+                  ...entry,
+                  content: err instanceof Error && err.message ? err.message : t('ai.error_generic'),
+                  status: 'error',
+                }
+              : entry,
+          ),
+        );
+      }
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
+      setPending(false);
+    }
+  }, [input, pending, isAuthenticated, activeId, t]);
+
+  const showEmpty = useMemo(
+    () => isAuthenticated && !detailLoading && entries.length === 0 && !notice,
+    [isAuthenticated, detailLoading, entries.length, notice],
+  );
 
   return (
     <div className="spec-page margin-ai-page margin-ai-ref-page">
@@ -66,33 +280,89 @@ export default function MarginAI() {
 
       <main className="margin-ai-main margin-ai-ref-main">
         <aside className="margin-ai-sidebar">
-          <h1>Margin AI.</h1>
+          <h1>{t('ai.title')}</h1>
           <span />
-          <button type="button" className="margin-ai-new-chat" onClick={newChat}>+ NEW CHAT</button>
-          <div className="margin-ai-history" aria-label="Chat history">
-            {aiSessionSeed.map(([title, date], index) => (
-              <button key={title} type="button" className={index === activeChat ? 'is-active' : ''} onClick={() => setActiveChat(index)}>
-                <span>{title}</span>
-                <time>{date}</time>
+          <button type="button" className="margin-ai-new-chat" onClick={newChat}>
+            {t('ai.new_chat')}
+          </button>
+          <div className="margin-ai-history" aria-label={t('ai.history_aria')}>
+            {listLoading && <p className="margin-ai-history-note">{t('ai.loading')}</p>}
+            {conversations.map((conversation) => (
+              <button
+                key={conversation.id}
+                type="button"
+                className={conversation.id === activeId ? 'is-active' : ''}
+                onClick={() => selectConversation(conversation.id)}
+              >
+                <span>{conversation.title ?? t('ai.untitled')}</span>
+                <time>{formatConversationDate(conversation.last_activity_at, locale)}</time>
               </button>
             ))}
           </div>
         </aside>
 
-        <section className="margin-ai-chat margin-ai-ref-chat" aria-label="MARGIN AI conversation">
+        <section className="margin-ai-chat margin-ai-ref-chat" aria-label={t('ai.conversation_aria')}>
           <div className="margin-ai-chat-scroll margin-ai-ref-scroll" ref={scrollRef}>
-            {messages.map((message) => (
-              <article key={message.id} className={`margin-ai-message is-${message.role}`}>
-                <span>{message.role === 'user' ? 'YOU' : 'MARGIN AI'}</span>
-                <p>{message.text}</p>
+            {!isAuthenticated && status !== 'loading' && (
+              <div className="margin-ai-empty">
+                <strong>{t('ai.signin_title')}</strong>
+                <p>{t('ai.signin_body')}</p>
+                <Link className="margin-ai-empty-link" to="/auth">{t('common.sign_in_create')}</Link>
+              </div>
+            )}
+
+            {notice === 'not_configured' && (
+              <div className="margin-ai-notice is-error" role="status">
+                <strong>{t('ai.not_configured')}</strong>
+                <p>{t('ai.not_configured_msg')}</p>
+              </div>
+            )}
+            {notice === 'generic' && (
+              <div className="margin-ai-notice" role="status">
+                <strong>{t('ai.error_generic')}</strong>
+              </div>
+            )}
+
+            {showEmpty && (
+              <div className="margin-ai-empty">
+                <strong>{t('ai.empty_title')}</strong>
+                <p>{t('ai.empty_body')}</p>
+              </div>
+            )}
+
+            {entries.map((entry) => (
+              <article key={entry.id} className={`margin-ai-message is-${entry.role}`}>
+                <span>{entry.role === 'user' ? t('ai.you') : 'MARGIN AI'}</span>
+                <p>
+                  {entry.content}
+                  {entry.status === 'streaming' && <span className="ai-stream-caret">▌</span>}
+                </p>
+                {entry.citations && entry.citations.length > 0 && (
+                  <div className="margin-ai-citations">
+                    <em>{t('ai.citations')}</em>
+                    {entry.citations.map((citation) => (
+                      <button
+                        key={citation.fragment_id}
+                        type="button"
+                        className="ai-citation"
+                        title={t('ai.open_source')}
+                        onClick={() => navigate(`/circulation?focus=${citation.fragment_id}`)}
+                      >
+                        <strong>
+                          {citation.book_title ?? citation.title ?? t('common.independent_thought')}
+                        </strong>
+                        <small>
+                          {citation.page
+                            ? t('ai.fragment_page', { page: citation.page })
+                            : citation.chapter ?? ''}
+                        </small>
+                        <span>{citation.snippet}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </article>
             ))}
-            {isThinking && (
-              <article className="margin-ai-message is-ai is-pending">
-                <span>MARGIN AI</span>
-                <p>Thinking…</p>
-              </article>
-            )}
           </div>
 
           <footer className="margin-ai-chat-input margin-ai-ref-input">
@@ -103,12 +373,21 @@ export default function MarginAI() {
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.shiftKey) {
                   event.preventDefault();
-                  send();
+                  void send();
                 }
               }}
-              placeholder="Ask MARGIN AI about your reading, notes, or ideas…"
+              placeholder={t('ai.placeholder')}
+              readOnly={!isAuthenticated}
+              disabled={!isAuthenticated}
             />
-            <button type="button" onClick={send} disabled={isThinking || !input.trim()} aria-label="Send message">→</button>
+            <button
+              type="button"
+              onClick={() => void send()}
+              disabled={!isAuthenticated || pending || !input.trim()}
+              aria-label={t('ai.send')}
+            >
+              →
+            </button>
           </footer>
         </section>
       </main>

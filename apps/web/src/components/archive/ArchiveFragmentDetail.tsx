@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FragmentRecord } from '../../data/fragments';
+import { useI18n } from '../../lib/i18n';
 
 export default function ArchiveFragmentDetail({
   fragment,
@@ -8,6 +9,7 @@ export default function ArchiveFragmentDetail({
   fragment: FragmentRecord;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const [isLeaving, setIsLeaving] = useState(false);
   const [isFlipped, setIsFlipped] = useState(false);
   const closeTimer = useRef<number | null>(null);
@@ -29,7 +31,6 @@ export default function ArchiveFragmentDetail({
       if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
     };
     // close 只依赖 setState 与 onClose；isLeaving 用于防重复触发。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
@@ -50,7 +51,7 @@ export default function ArchiveFragmentDetail({
         aria-modal="true"
         aria-labelledby="archive-detail-title"
       >
-        <button className="detail-close" type="button" aria-label="Close fragment detail" onClick={close}>
+        <button className="detail-close" type="button" aria-label={t('archivedetail.close')} onClick={close}>
           ×
         </button>
 
@@ -63,11 +64,11 @@ export default function ArchiveFragmentDetail({
           <div className="detail-sheet-inner">
             <article className="detail-sheet-face detail-sheet-front">
               <p className="detail-eyebrow">
-                {fragment.type} <span>/ QUOTED FROM THE PAGE</span>
+                {fragment.type} <span>/ {t('archivedetail.quote_source')}</span>
               </p>
               <h2 id="archive-detail-title">{fragment.body}</h2>
 
-              <div className="detail-tags" aria-label="Fragment tags">
+              <div className="detail-tags" aria-label={t('archivedetail.tag_aria')}>
                 {fragment.tags.map((tag) => (
                   <span key={tag}>{tag}</span>
                 ))}
@@ -83,15 +84,13 @@ export default function ArchiveFragmentDetail({
 
             <article className="detail-sheet-face detail-sheet-back">
               <p className="detail-eyebrow">
-                CARBON COPY <span>/ MY LATER UNDERSTANDING</span>
+                {t('archivedetail.copy')} <span>/ {t('archivedetail.later')}</span>
               </p>
-              <h2>{fragment.annotation || 'This fragment has no annotation yet.'}</h2>
+              <h2>{fragment.annotation || t('archivedetail.no_annotation')}</h2>
 
               <div className="detail-source-line">
                 <strong>{fragment.book}</strong>
-                <small>
-                  Recorded on {fragment.date}; flip back to verify the original quotation.
-                </small>
+                <small>{t('archivedetail.recorded', { date: fragment.date })}</small>
               </div>
             </article>
           </div>
@@ -103,12 +102,12 @@ export default function ArchiveFragmentDetail({
             className="quiet-action"
             onClick={() => setIsFlipped((current) => !current)}
           >
-            {isFlipped ? 'Read the quote again' : 'Read my margin note'}
+            {isFlipped ? t('archivedetail.read_quote') : t('archivedetail.read_note')}
           </button>
         </div>
 
         <div className="detail-source-panel archive-source-panel">
-          <span>SOURCE LOCK</span>
+          <span>{t('archivedetail.source_lock')}</span>
           <strong>{fragment.book}</strong>
           <small>{fragment.author} · {fragment.date} · {fragment.locator}</small>
         </div>

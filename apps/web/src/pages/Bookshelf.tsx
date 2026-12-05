@@ -1,24 +1,34 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import MarginNav from '../components/MarginNav';
+import LibraryEmpty from '../components/LibraryEmpty';
 import OpenBookOverlay from '../components/bookshelf/OpenBookOverlay';
-import { archiveStats } from '../data/archiveStats';
-import { shelfDisplayBooks, type ShelfDisplayBook } from '../data/shelfDisplay';
+import { useAuth } from '../lib/auth';
+import { useI18n } from '../lib/i18n';
+import { useLibraryBooks } from '../lib/library';
+import type { ShelfDisplayBook } from '../data/shelfDisplay';
 import '../styles/home.css';
+
+const ROW_SIZE = 6;
+const MAX_VISIBLE = 18;
 
 export default function Bookshelf() {
   const navigate = useNavigate();
+  const { status } = useAuth();
+  const { t } = useI18n();
+  const { books, total, loading, error } = useLibraryBooks();
   const [openBook, setOpenBook] = useState<ShelfDisplayBook | null>(null);
 
   useEffect(() => {
-    document.title = 'The books that stayed. — MARGIN / BOOKSHELF';
-  }, []);
+    document.title = `${t('shelf.title')} — MARGIN / BOOKSHELF`;
+  }, [t]);
 
-  const rows = [
-    shelfDisplayBooks.slice(0, 6),
-    shelfDisplayBooks.slice(6, 12),
-    shelfDisplayBooks.slice(12, 18),
-  ];
+  const visibleBooks = books.slice(0, MAX_VISIBLE);
+  const rows = Array.from(
+    { length: Math.ceil(visibleBooks.length / ROW_SIZE) },
+    (_, index) => visibleBooks.slice(index * ROW_SIZE, (index + 1) * ROW_SIZE),
+  );
+  const showEmpty = !loading && visibleBooks.length === 0;
 
   return (
     <div className="spec-page bookshelf-spec-page">
@@ -26,41 +36,59 @@ export default function Bookshelf() {
 
       <main className="bookshelf-spec-main">
         <header className="bookshelf-spec-heading">
-          <h1>The books that stayed.</h1>
+          <h1>{t('shelf.title')}</h1>
           <div className="bookshelf-spec-tools">
-            <span>TOTAL {archiveStats.totalBooks} BOOKS</span>
-            <Link to="/archive">VIEW ALL →</Link>
+            <span>{t('shelf.total', { n: loading ? '—' : total })}</span>
+            <Link to="/archive">{t('shelf.view_all')}</Link>
           </div>
         </header>
 
-        <section className="shelf-stage" aria-label="Three tier archive shelf">
-          <span className="shelf-pole shelf-pole-left" />
-          <span className="shelf-pole shelf-pole-right" />
-          <span className="shelf-board shelf-board-1" />
-          <span className="shelf-board shelf-board-2" />
-          <span className="shelf-board shelf-board-3" />
+        {showEmpty ? (
+          <div className="library-empty-stage">
+            <LibraryEmpty
+              kicker={error ? t('shelf.connection_error') : status === 'anonymous' ? t('shelf.not_signed_in') : t('shelf.empty_archive')}
+              message={
+                error
+                ?? (status === 'anonymous'
+                  ? t('shelf.signin_msg')
+                  : t('shelf.empty_msg'))
+              }
+              action={!error && status === 'anonymous'
+                ? { label: t('common.sign_in_create'), to: '/auth' }
+                : undefined}
+            />
+          </div>
+        ) : (
+          <section className="shelf-stage" aria-label={t('shelf.shelf_aria')}>
+            <span className="shelf-pole shelf-pole-left" />
+            <span className="shelf-pole shelf-pole-right" />
+            <span className="shelf-board shelf-board-1" />
+            <span className="shelf-board shelf-board-2" />
+            <span className="shelf-board shelf-board-3" />
 
-          {rows.map((row, rowIndex) => (
-            <div className={`shelf-row shelf-row-${rowIndex + 1}`} key={rowIndex}>
-              {row.map((book) => (
-                <button
-                  key={book.no}
-                  className="shelf-book"
-                  type="button"
-                  onClick={() => setOpenBook(book)}
-                  aria-label={`Open ${book.title}`}
-                >
-                  <img src={book.cover} alt={`${book.title} — ${book.author}`} />
-                </button>
-              ))}
-            </div>
-          ))}
-        </section>
+            {rows.map((row, rowIndex) => (
+              <div className={`shelf-row shelf-row-${rowIndex + 1}`} key={rowIndex}>
+                {row.map((book) => (
+                  <button
+                    key={book.no}
+                    className="shelf-book"
+                    type="button"
+                    onClick={() => setOpenBook(book)}
+                    aria-label={t('shelf.open_aria', { title: book.title })}
+                  >
+                    <img src={book.cover} alt={`${book.title} — ${book.author}`} />
+                  </button>
+                ))}
+              </div>
+            ))}
+          </section>
+        )}
 
         {openBook && (
           <OpenBookOverlay
             key={openBook.slug}
             book={openBook}
+            totalBooks={total}
             onClose={() => setOpenBook(null)}
             onOpenCapture={(fragmentId) => navigate(`/circulation?seed=${fragmentId}`)}
           />

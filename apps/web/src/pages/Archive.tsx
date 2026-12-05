@@ -1,16 +1,29 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router';
 import MarginNav from '../components/MarginNav';
-import { archiveStats } from '../data/archiveStats';
-import { shelfDisplayBooks } from '../data/shelfDisplay';
+import LibraryEmpty from '../components/LibraryEmpty';
+import { useAuth } from '../lib/auth';
+import { useI18n } from '../lib/i18n';
+import { useLibraryBooks } from '../lib/library';
 import '../styles/home.css';
 
-const CATEGORIES = ['ALL BOOKS', 'ESSAYS', 'FICTION', 'PHILOSOPHY', 'DESIGN', 'OTHER'];
+const CATEGORIES = [
+  'archive.cat_all',
+  'archive.cat_essays',
+  'archive.cat_fiction',
+  'archive.cat_philosophy',
+  'archive.cat_design',
+  'archive.cat_other',
+];
 
 export default function Archive() {
+  const { status } = useAuth();
+  const { t } = useI18n();
+  const { books, total, loading, error } = useLibraryBooks();
+
   useEffect(() => {
-    document.title = 'Archive — MARGIN / BOOKSHELF';
-  }, []);
+    document.title = `${t('archive.title')} — MARGIN / BOOKSHELF`;
+  }, [t]);
 
   useEffect(() => {
     const setScale = () => {
@@ -27,31 +40,46 @@ export default function Archive() {
       <MarginNav />
       <main className="archive-spec-main">
         <header className="archive-heading">
-          <h1>The books that stayed.</h1>
-          <p>AN ARCHIVE OF {archiveStats.totalReadings} READINGS · 2024 — 2026</p>
+          <h1>{t('archive.title')}</h1>
+          <p>{t('archive.meta', { n: loading ? '—' : total })}</p>
         </header>
 
-        <nav className="archive-categories" aria-label="Archive categories">
+        <nav className="archive-categories" aria-label={t('archive.cat_aria')}>
           {CATEGORIES.map((category, index) => (
             <button key={category} className={index === 0 ? 'is-active' : ''} type="button">
-              [{category}]
+              [{t(category)}]
             </button>
           ))}
         </nav>
 
-        <section className="archive-list" aria-label="Book archive list">
-          {shelfDisplayBooks.slice(0, 10).map((book) => (
-            <Link key={book.no} className="archive-row" to={`/book/${book.slug}`}>
-              <span className="archive-no">{book.no}</span>
-              <img src={book.cover} alt="" />
-              <span className="archive-title-author">
-                <em>{book.title}</em>
-                <small>{book.author}</small>
-              </span>
-              <time>{book.date}</time>
-            </Link>
-          ))}
-        </section>
+        {!loading && books.length === 0 ? (
+          <LibraryEmpty
+            kicker={error ? t('shelf.connection_error') : status === 'anonymous' ? t('shelf.not_signed_in') : t('shelf.empty_archive')}
+            message={
+              error
+              ?? (status === 'anonymous'
+                ? t('archive.signin_msg')
+                : t('shelf.empty_msg'))
+            }
+            action={!error && status === 'anonymous'
+              ? { label: t('common.sign_in_create'), to: '/auth' }
+              : undefined}
+          />
+        ) : (
+          <section className="archive-list" aria-label={t('archive.list_aria')}>
+            {books.slice(0, 10).map((book) => (
+              <Link key={book.no} className="archive-row" to={`/book/${book.slug}`}>
+                <span className="archive-no">{book.no}</span>
+                <img src={book.cover} alt="" />
+                <span className="archive-title-author">
+                  <em>{book.title}</em>
+                  <small>{book.author}</small>
+                </span>
+                <time>{book.date}</time>
+              </Link>
+            ))}
+          </section>
+        )}
 
         <span className="archive-pole archive-pole-left" />
         <span className="archive-pole archive-pole-right" />

@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import type { FragmentRecord } from '../data/fragments';
+import { useI18n } from '../lib/i18n';
 
 type FragmentDetailProps = {
   fragment: FragmentRecord;
-  pinned: boolean;
+  pinned?: boolean;
   onClose: () => void;
-  onTogglePin: (id: string) => void;
-  onFollowThread: (id: string) => void;
-  onHide: (id: string) => void;
+  onTogglePin?: (id: string) => void;
+  onFollowThread?: (id: string) => void;
+  onHide?: (id: string) => void;
 };
 
 export function FragmentDetail({ fragment, pinned, onClose, onTogglePin, onFollowThread, onHide }: FragmentDetailProps) {
+  const { t } = useI18n();
   const [flipped, setFlipped] = useState(false);
   const [showSource, setShowSource] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -27,7 +29,6 @@ export function FragmentDetail({ fragment, pinned, onClose, onTogglePin, onFollo
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onClose, leaving]);
 
   useEffect(() => {
@@ -47,9 +48,9 @@ export function FragmentDetail({ fragment, pinned, onClose, onTogglePin, onFollo
         <span /><span /><span /><span />
       </div>
       <section className="fragment-detail" role="dialog" aria-modal="true" aria-labelledby="fragment-detail-title">
-        <button className="detail-close" onClick={requestClose} aria-label="Close fragment detail">×</button>
+        <button className="detail-close" onClick={requestClose} aria-label={t('detail.close_aria')}>×</button>
         <div className="detail-index">
-          <span>FRAGMENT DETAIL</span>
+          <span>{t('detail.kicker')}</span>
           <span>{fragment.date} / {fragment.locator}</span>
         </div>
 
@@ -65,11 +66,13 @@ export function FragmentDetail({ fragment, pinned, onClose, onTogglePin, onFollo
               <div className="detail-tags">{fragment.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
             </article>
             <article className="detail-sheet-face detail-sheet-back">
-              <p className="detail-eyebrow">THE OTHER SIDE <span>/ PERSONAL CONTEXT</span></p>
-              <h2>{fragment.annotation}</h2>
+              <p className="detail-eyebrow">
+                {t('detail.other_side')} <span>/ {t('detail.personal_context')}</span>
+              </p>
+              <h2>{fragment.annotation || t('detail.no_annotation')}</h2>
               <div className="detail-source-line">
-                <strong>{fragment.relatedIds.length.toString().padStart(2, '0')} related fragments</strong>
-                <small>Follow the thread to see them lit in the field.</small>
+                <strong>{t('detail.related_count', { n: String(fragment.relatedIds.length).padStart(2, '0') })}</strong>
+                <small>{t('detail.follow_hint')}</small>
               </div>
               <div className="detail-tags">{fragment.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
             </article>
@@ -78,20 +81,32 @@ export function FragmentDetail({ fragment, pinned, onClose, onTogglePin, onFollo
 
         {showSource && (
           <div className="detail-source-panel" role="status">
-            <span>VIEW SOURCE</span>
+            <span>{t('detail.source_label')}</span>
             <strong>{fragment.book} — {fragment.author}</strong>
-            <small>{fragment.locator} · Recorded {fragment.date} · Filed under {fragment.tags.join(', ')}</small>
+            <small>
+              {t('detail.source_meta', {
+                locator: fragment.locator,
+                date: fragment.date,
+                tags: fragment.tags.join(', '),
+              })}
+            </small>
           </div>
         )}
 
         <div className="detail-actions">
           <button className="detail-primary-action" onClick={() => setFlipped((f) => !f)}>
-            {flipped ? 'Return to the quote' : 'Turn the card'} <span>↗</span>
+            {flipped ? t('detail.return_quote') : t('detail.turn')} <span>↗</span>
           </button>
-          <button onClick={() => onTogglePin(fragment.id)}>{pinned ? 'Unpin fragment' : 'Pin fragment'}</button>
-          <button onClick={() => onFollowThread(fragment.id)}>Follow the thread</button>
-          <button onClick={() => setShowSource((s) => !s)}>{showSource ? 'Close source' : 'View source'}</button>
-          <button className="detail-hide-action" onClick={() => onHide(fragment.id)}>Hide for now</button>
+          {onTogglePin && (
+            <button onClick={() => onTogglePin(fragment.id)}>{pinned ? t('detail.unpin') : t('detail.pin')}</button>
+          )}
+          {onFollowThread && (
+            <button onClick={() => onFollowThread(fragment.id)}>{t('detail.follow')}</button>
+          )}
+          <button onClick={() => setShowSource((s) => !s)}>{showSource ? t('detail.close_source') : t('detail.view_source')}</button>
+          {onHide && (
+            <button className="detail-hide-action" onClick={() => onHide(fragment.id)}>{t('detail.hide')}</button>
+          )}
         </div>
       </section>
     </div>

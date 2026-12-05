@@ -1,4 +1,6 @@
 export type ShelfDisplayBook = {
+  id?: string;
+  totalPages?: number | null;
   no: string;
   slug: string;
   title: string;

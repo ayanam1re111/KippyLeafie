@@ -1,0 +1,162 @@
+/* Reader registration card — reuses the existing magazine/archive grammar. */
+.auth-main {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 110px 6vw 70px;
+}
+
+.auth-card {
+  position: relative;
+  width: min(520px, 100%);
+  border: 1px solid var(--spec-ink);
+  background: var(--spec-bg);
+  padding: 38px 42px 44px;
+  box-shadow: 0 22px 48px rgba(17, 17, 17, 0.1);
+}
+
+.auth-kicker {
+  margin: 0;
+  font-family: var(--spec-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #666166;
+}
+
+.auth-card h1 {
+  margin: 14px 0 6px;
+  font-family: var(--spec-serif);
+  font-size: clamp(30px, 3vw, 42px);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -0.01em;
+}
+
+.auth-sub {
+  margin: 0;
+  font-family: var(--spec-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #666166;
+}
+
+.auth-rule {
+  height: 1px;
+  background: var(--spec-ink);
+  margin: 24px 0 26px;
+}
+
+.auth-field {
+  display: block;
+  margin-bottom: 22px;
+}
+
+.auth-field span {
+  display: block;
+  margin-bottom: 6px;
+  font-family: var(--spec-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #666166;
+}
+
+.auth-field input {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--spec-ink);
+  border-radius: 0;
+  background: transparent;
+  padding: 6px 0 8px;
+  color: var(--spec-ink);
+  font-family: var(--spec-serif);
+  font-size: 18px;
+  outline: none;
+}
+
+.auth-field input:focus {
+  border-bottom-width: 2px;
+}
+
+.auth-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 30px;
+}
+
+.auth-submit {
+  appearance: none;
+  border: 1px solid var(--spec-ink);
+  border-radius: 0;
+  background: transparent;
+  padding: 12px 24px;
+  color: var(--spec-ink);
+  font-family: var(--spec-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.auth-submit:hover:not(:disabled) {
+  background: var(--spec-ink);
+  color: var(--spec-bg);
+}
+
+.auth-submit:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
+
+.auth-switch {
+  appearance: none;
+  border: 0;
+  border-bottom: 1px solid #666166;
+  border-radius: 0;
+  background: transparent;
+  padding: 0 0 2px;
+  color: #666166;
+  font-family: var(--spec-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.auth-switch:hover {
+  color: var(--spec-ink);
+  border-bottom-color: var(--spec-ink);
+}
+
+.auth-error {
+  margin: 18px 0 0;
+  font-family: var(--spec-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #9a3b2f;
+}
+
+.auth-note {
+  margin: 26px 0 0;
+  font-family: var(--spec-mono);
+  font-size: 10px;
+  line-height: 1.7;
+  letter-spacing: 0.04em;
+  color: #666166;
+}
+
+@media (max-width: 560px) {
+  .auth-main {
+    padding: 96px 18px 48px;
+  }
+
+  .auth-card {
+    padding: 30px 24px 34px;
+  }
+}

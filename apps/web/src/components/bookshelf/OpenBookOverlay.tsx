@@ -1,18 +1,9 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { bookByTitle, fragmentsByBook } from '../../data/books';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { booksApi } from '../../lib/api';
+import { useI18n } from '../../lib/i18n';
+import { toFragmentRecord } from '../../lib/library';
 import type { ShelfDisplayBook } from '../../data/shelfDisplay';
 import type { FragmentRecord } from '../../data/fragments';
-
-const MONTHS: Record<string, number> = {
-  JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5,
-  JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11,
-};
-
-function dateValue(date: string): number {
-  const match = /^(\d{1,2})\s+([A-Z]{3})\s+(\d{4})$/i.exec(date);
-  if (!match) return 0;
-  return Date.UTC(Number(match[3]), MONTHS[match[2].toUpperCase()] ?? 0, Number(match[1]));
-}
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } {
   const value = parseInt(hex.replace('#', ''), 16);
@@ -29,22 +20,43 @@ function mix(hex: string, amount: number): string {
 
 export default function OpenBookOverlay({
   book,
+  totalBooks,
   onClose,
   onOpenCapture,
 }: {
   book: ShelfDisplayBook;
+  totalBooks: number;
   onClose: () => void;
   onOpenCapture: (fragmentId: string) => void;
 }) {
-  const record = bookByTitle(book.title);
+  const { t } = useI18n();
   const [coverColor, setCoverColor] = useState('#A99BB8');
   const [activeThoughtId, setActiveThoughtId] = useState<string | null>(null);
+  const [fragments, setFragments] = useState<FragmentRecord[]>([]);
 
-  const fragments = useMemo(() => {
-    return [...fragmentsByBook(book.title)]
-      .sort((a, b) => dateValue(a.date) - dateValue(b.date))
-      .slice(0, 5);
-  }, [book.title]);
+  useEffect(() => {
+    if (!book.id) {
+      setFragments([]);
+      return;
+    }
+    let active = true;
+    booksApi
+      .archive(book.id)
+      .then((response) => {
+        if (!active) return;
+        const mapped = [...response.fragments]
+          .reverse()
+          .slice(0, 5)
+          .map((fragment) => toFragmentRecord(fragment, book));
+        setFragments(mapped);
+      })
+      .catch(() => {
+        if (active) setFragments([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [book]);
 
   useEffect(() => {
     const image = new Image();
@@ -94,10 +106,10 @@ export default function OpenBookOverlay({
       className="ob-overlay"
       role="dialog"
       aria-modal="true"
-      aria-label={`${book.title} open archive book`}
+      aria-label={t('openbook.aria', { title: book.title })}
       style={{ '--book-cover-color': coverColor, '--book-cover-soft': mix(coverColor, 0.58) } as CSSProperties}
     >
-      <button className="open-book-close ob-close" type="button" aria-label="Close book" onClick={onClose}>×</button>
+      <button className="open-book-close ob-close" type="button" aria-label={t('openbook.close')} onClick={onClose}>×</button>
 
       <div className="ob-table-shadow" aria-hidden="true" />
       <img className="ob-fly-cover" src={book.cover} alt="" aria-hidden="true" />
@@ -110,29 +122,29 @@ export default function OpenBookOverlay({
         <section className="ob-page ob-left">
           <div className="ob-paper-grain" aria-hidden="true" />
           <header className="ob-title-block">
-            <p className="ob-kicker">ARCHIVE OPEN BOOK / {book.no}</p>
+            <p className="ob-kicker">{t('openbook.kicker', { no: book.no })}</p>
             <h2>{book.title.replace(' ', ' / ')}</h2>
             <p className="ob-author">{book.author}</p>
           </header>
 
-          <div className="ob-meta-plate" aria-label="Book metadata">
+          <div className="ob-meta-plate" aria-label={t('openbook.meta_aria')}>
             <div>
-              <span>READING DATES</span>
+              <span>{t('openbook.reading_dates')}</span>
               <b>{book.date.toUpperCase()}</b>
             </div>
             <div>
-              <span>PAGES</span>
-              <b>{record?.totalPages ?? '—'}</b>
+              <span>{t('openbook.pages')}</span>
+              <b>{book.totalPages ?? '—'}</b>
             </div>
             <div>
-              <span>FRAGMENTS</span>
+              <span>{t('openbook.fragments')}</span>
               <b>{fragments.length}</b>
             </div>
           </div>
 
           <figure className="ob-cover-plate">
-            <img src={book.cover} alt={`${book.title} cover`} />
-            <figcaption>COVER PLATE / {book.no}</figcaption>
+            <img src={book.cover} alt={t('openbook.cover_alt', { title: book.title })} />
+            <figcaption>{t('openbook.cover_plate', { no: book.no })}</figcaption>
           </figure>
 
           <div className="ob-description">
@@ -141,7 +153,7 @@ export default function OpenBookOverlay({
 
           <footer className="ob-page-foot">
             <span>{book.title.toUpperCase()}</span>
-            <span>{book.no} / 018</span>
+            <span>{book.no} / {String(totalBooks).padStart(3, '0')}</span>
           </footer>
         </section>
 
@@ -150,15 +162,15 @@ export default function OpenBookOverlay({
         <section className="ob-page ob-right">
           <div className="ob-paper-grain" aria-hidden="true" />
           <header className="ob-chronology-head">
-            <span>CHRONOLOGY</span>
-            <em>of thoughts</em>
+            <span>{t('openbook.chronology')}</span>
+            <em>{t('openbook.of_thoughts')}</em>
           </header>
 
           <div className="ob-thoughts">
             {fragments.length === 0 ? (
               <div className="ob-empty">
-                <span>NO FRAGMENTS YET</span>
-                <p>This page is still waiting for its first margin.</p>
+                <span>{t('openbook.no_fragments')}</span>
+                <p>{t('openbook.empty_msg')}</p>
               </div>
             ) : fragments.map((fragment, index) => (
               <button
@@ -173,14 +185,14 @@ export default function OpenBookOverlay({
                   <strong>{fragment.type.toUpperCase()}</strong>
                   <p>{fragment.body}</p>
                 </span>
-                <span className="ob-thought-open">Open</span>
+                <span className="ob-thought-open">{t('openbook.open')}</span>
               </button>
             ))}
           </div>
 
           <footer className="ob-page-foot ob-right-foot">
-            <span>SOURCE LOCK</span>
-            <span>{fragments.length ? `${fragments.length} MARGINS` : 'WAITING'}</span>
+            <span>{t('openbook.source_lock')}</span>
+            <span>{fragments.length ? t('openbook.margins', { n: fragments.length }) : t('openbook.waiting')}</span>
           </footer>
         </section>
       </div>
