@@ -1,0 +1,44 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+dist/
+*.egg-info/
+
+# Node
+node_modules/
+apps/web/dist/
+coverage/
+.pnpm-store/
+.pnpm-cache/
+.pnpm-state/
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Runtime data
+.local/
+.tmp/
+uploads/
+*.db
+*.sqlite3
+
+# Office temp lock files
+~$*
+
+# Local tooling / machine-specific state
+.claude/settings.local.json
+.codex/
+.figma-m11-state.json
+

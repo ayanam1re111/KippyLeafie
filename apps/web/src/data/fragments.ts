@@ -1,0 +1,299 @@
+export type FragmentType = 'Highlight' | 'Margin note' | 'Reflection';
+
+export type FragmentRecord = {
+  id: string;
+  type: FragmentType;
+  body: string;
+  annotation: string;
+  book: string;
+  author: string;
+  date: string;
+  locator: string;
+  tags: string[];
+  relatedIds: string[];
+  variant: 'hero' | 'fold' | 'strip' | 'index' | 'wide';
+};
+
+export const previewFragments: FragmentRecord[] = [
+  {
+    id: 'fragment-01', type: 'Margin note',
+    body: 'I keep confusing a clear explanation with a complete understanding. Some things need to remain open for a while.',
+    annotation: 'A note about resisting the urge to close every question too early.',
+    book: 'The Creative Act', author: 'Rick Rubin', date: '18 OCT 2026', locator: 'P. 063',
+    tags: ['attention', 'process'], relatedIds: ['fragment-03', 'fragment-06'], variant: 'fold',
+  },
+  {
+    id: 'fragment-02', type: 'Highlight',
+    body: 'A city can hold several versions of the person who walks through it.',
+    annotation: 'The same streets feel different depending on what I am carrying that day.',
+    book: 'Invisible Cities', author: 'Italo Calvino', date: '02 OCT 2026', locator: 'P. 042',
+    tags: ['memory', 'place'], relatedIds: ['fragment-05', 'fragment-08'], variant: 'index',
+  },
+  {
+    id: 'fragment-03', type: 'Reflection',
+    body: 'Perhaps attention is a way of staying with something long enough for it to change you.',
+    annotation: 'I want to practise looking without immediately deciding what I have seen.',
+    book: 'Ways of Seeing', author: 'John Berger', date: '21 SEP 2026', locator: 'CH. 02 · P. 029',
+    tags: ['attention', 'seeing', 'change'], relatedIds: ['fragment-01', 'fragment-04', 'fragment-07'], variant: 'hero',
+  },
+  {
+    id: 'fragment-04', type: 'Margin note',
+    body: 'The first version of an idea often arrives quietly. I tend to miss it when I ask it to explain itself too soon.',
+    annotation: 'Leave the first draft alone for a little longer. Let it show its shape.',
+    book: 'The Creative Act', author: 'Rick Rubin', date: '14 SEP 2026', locator: 'P. 118',
+    tags: ['making', 'patience'], relatedIds: ['fragment-03', 'fragment-07'], variant: 'wide',
+  },
+  {
+    id: 'fragment-05', type: 'Highlight',
+    body: 'I wanted to keep the colour close enough to become a way of seeing.',
+    annotation: 'A small reminder that a fascination can become a lens, not just an object.',
+    book: 'Bluets', author: 'Maggie Nelson', date: '02 SEP 2026', locator: 'P. 018',
+    tags: ['colour', 'perception'], relatedIds: ['fragment-02', 'fragment-08'], variant: 'strip',
+  },
+  {
+    id: 'fragment-06', type: 'Reflection',
+    body: 'There is a quiet difference between being alone and having enough room to hear yourself think.',
+    annotation: 'I am learning not to fill every pause with another input.',
+    book: 'The Book of Disquiet', author: 'Fernando Pessoa', date: '27 AUG 2026', locator: 'P. 113',
+    tags: ['solitude', 'quiet'], relatedIds: ['fragment-01', 'fragment-07'], variant: 'fold',
+  },
+  {
+    id: 'fragment-07', type: 'Margin note',
+    body: 'A sentence can be a door. The interesting part is what I notice after walking through it.',
+    annotation: 'Return to the page after the first impression has faded.',
+    book: 'The Left Hand of Darkness', author: 'Ursula K. Le Guin', date: '12 AUG 2026', locator: 'P. 075',
+    tags: ['language', 'return'], relatedIds: ['fragment-03', 'fragment-04', 'fragment-06'], variant: 'index',
+  },
+  {
+    id: 'fragment-08', type: 'Highlight',
+    body: 'The world does not become smaller when I learn to look at it from another side.',
+    annotation: 'A thought to keep nearby when certainty starts to feel too comfortable.',
+    book: 'On Writing', author: 'Ursula K. Le Guin', date: '04 AUG 2026', locator: 'P. 051',
+    tags: ['perspective', 'wonder'], relatedIds: ['fragment-02', 'fragment-05'], variant: 'wide',
+  },
+
+  {
+    id: 'fragment-10', type: 'Highlight',
+    body: 'A landscape is never only what is in front of me; it is also the distance I bring to it.',
+    annotation: 'Distance changes the scale of thought. Some ideas need to be seen from farther away.',
+    book: 'The Rings of Saturn', author: 'W. G. Sebald', date: '03 JUL 2026', locator: 'P. 121',
+    tags: ['distance', 'landscape'], relatedIds: ['fragment-09'], variant: 'hero',
+  },
+  {
+    id: 'fragment-11', type: 'Margin note',
+    body: 'The mind keeps its own weather. I mistake a temporary climate for a permanent condition.',
+    annotation: 'A reminder that today’s heaviness is not a verdict.',
+    book: 'The Book of Disquiet', author: 'Fernando Pessoa', date: '22 AUG 2026', locator: 'P. 084',
+    tags: ['weather', 'self'], relatedIds: ['fragment-06'], variant: 'wide',
+  },
+  {
+    id: 'fragment-12', type: 'Reflection',
+    body: 'To describe a colour is already to betray it a little.',
+    annotation: 'Maybe that betrayal is the point: language makes a new object beside the first one.',
+    book: 'Bluets', author: 'Maggie Nelson', date: '10 SEP 2026', locator: 'P. 032',
+    tags: ['colour', 'language'], relatedIds: ['fragment-05'], variant: 'fold',
+  },
+  {
+    id: 'fragment-13', type: 'Highlight',
+    body: 'What I remember is not the event but the shape the event left in my attention.',
+    annotation: 'Memory behaves more like a pressure than a photograph.',
+    book: 'Invisible Cities', author: 'Italo Calvino', date: '08 OCT 2026', locator: 'P. 058',
+    tags: ['memory', 'attention'], relatedIds: ['fragment-02', 'fragment-10'], variant: 'strip',
+  },
+  {
+    id: 'fragment-14', type: 'Margin note',
+    body: 'A room can be an argument about how to live.',
+    annotation: 'I keep returning to the idea that space is a silent set of instructions.',
+    book: 'The Poetics of Space', author: 'Gaston Bachelard', date: '24 NOV 2026', locator: 'P. 041',
+    tags: ['space', 'dwelling'], relatedIds: ['fragment-13'], variant: 'index',
+  },
+  {
+    id: 'fragment-15', type: 'Reflection',
+    body: 'A story is a way of carrying what would otherwise be too heavy to hold directly.',
+    annotation: 'I trust narrative because it lets me approach things obliquely.',
+    book: 'The Faraway Nearby', author: 'Rebecca Solnit', date: '20 NOV 2026', locator: 'P. 067',
+    tags: ['story', 'weight'], relatedIds: ['fragment-14'], variant: 'wide',
+  },
+  {
+    id: 'fragment-16', type: 'Highlight',
+    body: 'The falcon does not symbolise freedom. It is simply more exact than my idea of freedom.',
+    annotation: 'The bird corrects my abstraction. Looking long enough returns me to the actual.',
+    book: 'The Peregrine', author: 'J. A. Baker', date: '18 MAY 2026', locator: 'P. 049',
+    tags: ['attention', 'wildness'], relatedIds: ['fragment-03', 'fragment-15'], variant: 'hero',
+  },
+  {
+    id: 'fragment-17', type: 'Margin note',
+    body: 'A good question does not open a door once. It keeps the hinge visible.',
+    annotation: 'I want questions I can return to without exhausting them.',
+    book: 'On Writing', author: 'Ursula K. Le Guin', date: '28 JUL 2026', locator: 'CH. 04 · P. 083',
+    tags: ['question', 'return'], relatedIds: ['fragment-08'], variant: 'fold',
+  },
+  {
+    id: 'fragment-18', type: 'Reflection',
+    body: 'The hand learns before the sentence does.',
+    annotation: 'Writing as motor memory. The page teaches the body how to think.',
+    book: 'The Writing Life', author: 'Annie Dillard', date: '06 NOV 2026', locator: 'P. 024',
+    tags: ['writing', 'craft'], relatedIds: ['fragment-15'], variant: 'strip',
+  },
+  {
+    id: 'fragment-19', type: 'Highlight',
+    body: 'The archive is not the past. It is the present pretending to have a longer memory.',
+    annotation: 'What I save changes what I notice next.',
+    book: 'The Creative Act', author: 'Rick Rubin', date: '22 OCT 2026', locator: 'P. 142',
+    tags: ['archive', 'attention'], relatedIds: ['fragment-01', 'fragment-13'], variant: 'index',
+  },
+  {
+    id: 'fragment-09', type: 'Reflection',
+    body: 'Rereading is a conversation with a person I no longer entirely am.',
+    annotation: 'The margin notes from three years ago argue with the ones I wrote last week.',
+    book: 'The Rings of Saturn', author: 'W. G. Sebald', date: '19 JUL 2026', locator: 'P. 097',
+    tags: ['return', 'memory'], relatedIds: ['fragment-02', 'fragment-06'], variant: 'strip',
+  },
+  {
+    id: 'fragment-20', type: 'Highlight',
+    body: 'The most essential gift is to keep showing up.',
+    annotation: 'Presence is a craft before it is a result.',
+    book: 'On Writing', author: 'Stephen King', date: '03 MAR 2026', locator: 'P. 010',
+    tags: ['writing', 'presence'], relatedIds: ['fragment-08'], variant: 'fold',
+  },
+  {
+    id: 'fragment-21', type: 'Reflection',
+    body: 'Time is not a river that flows the same for everyone.',
+    annotation: 'Time changes with attention, memory, and distance.',
+    book: 'The Order of Time', author: 'Carlo Rovelli', date: '14 AUG 2026', locator: 'P. 001',
+    tags: ['time', 'physics'], relatedIds: ['fragment-13'], variant: 'strip',
+  },
+  {
+    id: 'fragment-22', type: 'Margin note',
+    body: 'To look is an act of care, a way of being present.',
+    annotation: 'Looking carefully is a moral as well as aesthetic practice.',
+    book: 'About Looking', author: 'John Berger', date: '02 SEP 2026', locator: 'P. 003',
+    tags: ['looking', 'care'], relatedIds: ['fragment-03'], variant: 'index',
+  },
+  {
+    id: 'fragment-23', type: 'Highlight',
+    body: 'You have power over your mind — not outside events.',
+    annotation: 'A quiet sentence to return to when the day becomes noisy.',
+    book: 'Meditations', author: 'Marcus Aurelius', date: '08 APR 2026', locator: 'P. 071',
+    tags: ['mind', 'practice'], relatedIds: ['fragment-11'], variant: 'hero',
+  },
+  {
+    id: 'fragment-24', type: 'Reflection',
+    body: 'It is often in the smallest choices that a life is revealed.',
+    annotation: 'Ethics lives at the scale of ordinary decisions.',
+    book: 'Small Things Like These', author: 'Claire Keegan', date: '10 DEC 2026', locator: 'P. 036',
+    tags: ['choice', 'ethics'], relatedIds: ['fragment-15'], variant: 'wide',
+  },
+  {
+    id: 'fragment-25', type: 'Margin note',
+    body: 'To be lost is not always a failure; it can be a way of paying attention.',
+    annotation: 'Lostness can be a method.',
+    book: 'A Field Guide to Getting Lost', author: 'Rebecca Solnit', date: '22 OCT 2026', locator: 'P. 142',
+    tags: ['lostness', 'attention'], relatedIds: ['fragment-10'], variant: 'fold',
+  },
+  {
+    id: 'fragment-26', type: 'Highlight',
+    body: 'The world at night asks a different place of the walker.',
+    annotation: 'Night changes both the city and the person inside it.',
+    book: 'Night Walks', author: 'William Wordsworth', date: '17 NOV 2026', locator: 'P. 088',
+    tags: ['night', 'walking'], relatedIds: ['fragment-16'], variant: 'strip',
+  },
+  {
+    id: 'fragment-27', type: 'Reflection',
+    body: 'A life can be quiet and still be full.',
+    annotation: 'Fullness does not require spectacle.',
+    book: 'Stoner', author: 'John Williams', date: '11 JAN 2026', locator: 'P. 213',
+    tags: ['life', 'quiet'], relatedIds: ['fragment-15'], variant: 'index',
+  },
+  {
+    id: 'fragment-28', type: 'Margin note',
+    body: 'Wood remembers more than we do.',
+    annotation: 'Material keeps a different memory from language.',
+    book: 'The Soul of a Tree', author: 'George Nakashima', date: '05 OCT 2026', locator: 'P. 044',
+    tags: ['craft', 'memory'], relatedIds: ['fragment-18'], variant: 'hero',
+  },
+  {
+    id: 'fragment-29', type: 'Highlight',
+    body: 'The quality of a thing is not what it is, but what it does.',
+    annotation: 'Use reveals value.',
+    book: 'Zen and the Art of Motorcycle Maintenance', author: 'Robert M. Pirsig', date: '26 JUN 2026', locator: 'P. 151',
+    tags: ['quality', 'craft'], relatedIds: ['fragment-27'], variant: 'wide',
+  },
+  {
+    id: 'fragment-30', type: 'Reflection',
+    body: 'To see the small is not to see less; it is to see more exactly.',
+    annotation: 'Attention narrows and widens at once.',
+    book: 'Pilgrim at Tinker Creek', author: 'Annie Dillard', date: '19 MAY 2026', locator: 'P. 097',
+    tags: ['seeing', 'attention'], relatedIds: ['fragment-16'], variant: 'fold',
+  },
+  {
+    id: 'fragment-31', type: 'Highlight',
+    body: 'A sentence can be a small room built to keep one thought from dissolving.',
+    annotation: 'Language as shelter.',
+    book: 'The Master and Margarita', author: 'Mikhail Bulgakov', date: '02 FEB 2026', locator: 'P. 112',
+    tags: ['language', 'shelter'], relatedIds: ['fragment-07'], variant: 'fold',
+  },
+  {
+    id: 'fragment-32', type: 'Reflection',
+    body: 'A place becomes real when it can hold contradiction without breaking.',
+    annotation: 'Contradiction as a sign of depth.',
+    book: 'The Timeless Way of Building', author: 'Christopher Alexander', date: '18 OCT 2026', locator: 'P. 301',
+    tags: ['place', 'pattern'], relatedIds: ['fragment-08'], variant: 'strip',
+  },
+  {
+    id: 'fragment-33', type: 'Margin note',
+    body: 'To leave is not always to escape; sometimes it is to return differently.',
+    annotation: 'Departure can be a form of re-entry.',
+    book: 'The Emigrants', author: 'W. G. Sebald', date: '16 SEP 2026', locator: 'P. 044',
+    tags: ['departure', 'return'], relatedIds: ['fragment-10'], variant: 'index',
+  },
+  {
+    id: 'fragment-34', type: 'Highlight',
+    body: 'The hand remembers what the sentence is still trying to learn.',
+    annotation: 'Craft knowledge lives in the body first.',
+    book: 'The Unknown Craftsman', author: 'Sōetsu Yanagi', date: '12 JUL 2026', locator: 'P. 068',
+    tags: ['craft', 'body'], relatedIds: ['fragment-18'], variant: 'hero',
+  },
+  {
+    id: 'fragment-35', type: 'Reflection',
+    body: 'Beauty is often the result of restraint repeated until it becomes structure.',
+    annotation: 'Restraint as architecture.',
+    book: 'In Praise of Shadows', author: 'Junichiro Tanizaki', date: '05 JUN 2026', locator: 'P. 026',
+    tags: ['beauty', 'restraint'], relatedIds: ['fragment-10'], variant: 'wide',
+  },
+  {
+    id: 'fragment-36', type: 'Margin note',
+    body: 'The city is legible only when we accept that its meanings are layered.',
+    annotation: 'No single reading is enough.',
+    book: 'The City in History', author: 'Lewis Mumford', date: '27 APR 2026', locator: 'P. 181',
+    tags: ['city', 'reading'], relatedIds: ['fragment-13'], variant: 'strip',
+  },
+  {
+    id: 'fragment-37', type: 'Highlight',
+    body: 'A collection is a conversation between what was saved and what was left out.',
+    annotation: 'The archive is shaped by omission.',
+    book: 'The Archive', author: 'Arlette Farge', date: '11 MAR 2026', locator: 'P. 073',
+    tags: ['archive', 'selection'], relatedIds: ['fragment-19'], variant: 'index',
+  },
+  {
+    id: 'fragment-38', type: 'Reflection',
+    body: 'The margin is not outside the text; it is where the text becomes personal.',
+    annotation: 'Annotation as ownership of meaning.',
+    book: 'TheMargins of Philosophy', author: 'Jacques Derrida', date: '21 JAN 2026', locator: 'P. 097',
+    tags: ['margin', 'text'], relatedIds: ['fragment-17'], variant: 'fold',
+  },
+  {
+    id: 'fragment-39', type: 'Margin note',
+    body: 'What is repeated quietly often matters more than what is stated once, loudly.',
+    annotation: 'Repetition as emphasis.',
+    book: 'The Long Take', author: 'Robin Robertson', date: '09 DEC 2025', locator: 'P. 052',
+    tags: ['repetition', 'attention'], relatedIds: ['fragment-13'], variant: 'wide',
+  },
+  {
+    id: 'fragment-40', type: 'Highlight',
+    body: 'To annotate is to admit that the book is still happening.',
+    annotation: 'Reading continues in the margin.',
+    book: 'The Reader', author: 'Bernhard Schlink', date: '14 NOV 2025', locator: 'P. 118',
+    tags: ['annotation', 'reading'], relatedIds: ['fragment-01'], variant: 'hero',
+  },
+];
