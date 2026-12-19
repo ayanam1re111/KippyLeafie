@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 
 from app.api.v1.deps import CurrentUser, SessionDep
 from app.api.v1.schemas import (
@@ -15,7 +15,8 @@ from app.api.v1.schemas import (
     PinRequest,
     SnoozeRequest,
 )
-from app.db.models import Book, Fragment
+from app.api.v1.utils import like_pattern, reject_null_fields
+from app.db.models import Book, Connection, Fragment
 
 router = APIRouter(prefix="/fragments", tags=["fragments"])
 
@@ -100,12 +101,12 @@ def list_fragments(
 ) -> FragmentListResponse:
     filters = [Fragment.user_id == user.id, Fragment.deleted_at.is_(None)]
     if q and q.strip():
-        pattern = f"%{q.strip()}%"
+        pattern = like_pattern(q.strip())
         filters.append(
             or_(
-                Fragment.title.ilike(pattern),
-                Fragment.excerpt_text.ilike(pattern),
-                Fragment.content_text.ilike(pattern),
+                Fragment.title.ilike(pattern, escape="\\"),
+                Fragment.excerpt_text.ilike(pattern, escape="\\"),
+                Fragment.content_text.ilike(pattern, escape="\\"),
             )
         )
     if kind_filter is not None:
@@ -157,6 +158,7 @@ def update_fragment(
 ) -> Fragment:
     fragment = _get_owned_fragment(db, user.id, fragment_id)
     changes = payload.model_dump(exclude_unset=True)
+    reject_null_fields(changes, {"kind", "tags", "include_in_ai", "is_pinned"})
 
     if "book_id" in changes:
         _ensure_owned_book(db, user.id, changes["book_id"])
@@ -179,6 +181,15 @@ def delete_fragment(
     fragment_id: uuid.UUID, user: CurrentUser, db: SessionDep
 ) -> None:
     fragment = _get_owned_fragment(db, user.id, fragment_id)
+    db.execute(
+        delete(Connection).where(
+            Connection.user_id == user.id,
+            or_(
+                Connection.from_fragment_id == fragment.id,
+                Connection.to_fragment_id == fragment.id,
+            ),
+        )
+    )
     fragment.deleted_at = datetime.now(UTC)
     db.commit()
 

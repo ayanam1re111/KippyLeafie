@@ -138,3 +138,51 @@ def test_profile_update_and_export(client):
     assert len(exported["books"]) == 1
     assert exported["books"][0]["id"] == book["id"]
     assert len(exported["fragments"]) == 1
+
+
+def test_reading_log_date_defaults(client):
+    register(client, "logdate@example.com")
+    book = client.post(BOOKS, json={"title": "Dated"}).json()
+    created = client.post(
+        f"{BOOKS}/{book['id']}/reading-logs", json={"date": None, "note": "today"}
+    )
+    assert created.status_code == 201
+    assert created.json()["date"] == datetime.now(UTC).date().isoformat()
+
+    log_id = created.json()["id"]
+    rejected = client.patch(f"/api/v1/reading-logs/{log_id}", json={"date": None})
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"]["code"] == "INVALID_FIELD"
+
+
+def test_report_rejects_loose_period_formats(client):
+    register(client, "looseperiod@example.com")
+    for value in ("2026-1", "26-01", "2026-00", "year"):
+        response = client.get(REPORTS, params={"period": "month", "date": value})
+        assert response.status_code == 422, value
+    for value in ("26", "2026-01"):
+        response = client.get(REPORTS, params={"period": "year", "date": value})
+        assert response.status_code == 422, value
+
+
+def test_export_skips_deleted_fragments_and_rejects_null_locale(client):
+    register(client, "exportedge@example.com")
+    kept = client.post(FRAGMENTS, json={"kind": "note", "content_text": "kept"}).json()
+    gone = client.post(FRAGMENTS, json={"kind": "note", "content_text": "gone"}).json()
+    client.delete(f"{FRAGMENTS}/{gone['id']}")
+
+    exported = client.get(EXPORT).json()
+    assert [fragment["id"] for fragment in exported["fragments"]] == [kept["id"]]
+
+    rejected = client.patch("/api/v1/me", json={"locale": None})
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"]["code"] == "INVALID_FIELD"
+
+
+def test_validation_errors_are_structured(client):
+    register(client, "valid@example.com")
+    response = client.post(BOOKS, json={"title": ""})
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert detail["code"] == "VALIDATION_ERROR"
+    assert "title" in detail["message"]

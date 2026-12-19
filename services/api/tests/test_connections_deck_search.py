@@ -170,3 +170,66 @@ def test_search_groups_books_and_fragments(client):
     isolated = client.get(SEARCH, params={"q": "cities"}).json()
     assert isolated["books"] == []
     assert isolated["fragments"] == []
+
+
+def test_dismissed_connection_can_be_recreated(client):
+    register(client, "reconnect@example.com")
+    first = create_fragment(client, kind="note", content_text="alpha").json()
+    second = create_fragment(client, kind="note", content_text="beta").json()
+    created = client.post(
+        CONNECTIONS,
+        json={"from_fragment_id": first["id"], "to_fragment_id": second["id"]},
+    ).json()
+    client.patch(f"{CONNECTIONS}/{created['id']}", json={"status": "dismissed"})
+
+    again = client.post(
+        CONNECTIONS,
+        json={
+            "from_fragment_id": second["id"],
+            "to_fragment_id": first["id"],
+            "relation_type": "echoes",
+            "explanation": "Still linked.",
+        },
+    )
+    assert again.status_code == 201
+    body = again.json()
+    assert body["id"] == created["id"]
+    assert body["status"] == "confirmed"
+    assert body["relation_type"] == "echoes"
+    assert body["explanation"] == "Still linked."
+
+
+def test_deck_ignores_connections_touching_deleted_fragments(client):
+    register(client, "deckdel@example.com")
+    first = create_fragment(client, kind="note", content_text="one").json()
+    second = create_fragment(client, kind="note", content_text="two").json()
+    third = create_fragment(client, kind="note", content_text="three").json()
+    client.post(
+        CONNECTIONS,
+        json={"from_fragment_id": first["id"], "to_fragment_id": second["id"]},
+    )
+    client.post(
+        CONNECTIONS,
+        json={"from_fragment_id": first["id"], "to_fragment_id": third["id"]},
+    )
+    assert client.delete(f"{FRAGMENTS}/{first['id']}").status_code == 204
+
+    deck = client.get(DECK).json()
+    assert deck["connections"] == []
+    assert {fragment["id"] for fragment in deck["fragments"]} == {
+        second["id"],
+        third["id"],
+    }
+
+
+def test_search_blank_and_wildcards(client):
+    register(client, "searchedge@example.com")
+    client.post(BOOKS, json={"title": "100% Pure"})
+    client.post(BOOKS, json={"title": "Plain"})
+
+    blank = client.get(SEARCH, params={"q": "   "}).json()
+    assert blank["books"] == []
+    assert blank["fragments"] == []
+
+    wildcard = client.get(SEARCH, params={"q": "%"}).json()
+    assert [book["title"] for book in wildcard["books"]] == ["100% Pure"]

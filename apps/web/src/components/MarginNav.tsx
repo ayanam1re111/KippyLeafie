@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../lib/auth';
 import { useI18n } from '../lib/i18n';
@@ -18,6 +18,8 @@ export default function MarginNav() {
   const { t } = useI18n();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuListRef = useRef<HTMLDivElement>(null);
 
   const isSignedIn = status === 'authenticated' && user !== null;
   const displayName = isSignedIn
@@ -39,16 +41,44 @@ export default function MarginNav() {
     const onPointerDown = (event: PointerEvent) => {
       if (!menuRef.current?.contains(event.target as Node)) setIsUserMenuOpen(false);
     };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsUserMenuOpen(false);
-    };
     window.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown);
-    };
+    return () => window.removeEventListener('pointerdown', onPointerDown);
   }, []);
+
+  useEffect(() => {
+    if (!isUserMenuOpen) return;
+    const first = menuListRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)');
+    first?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsUserMenuOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isUserMenuOpen]);
+
+  const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)'),
+    );
+    if (items.length === 0) return;
+    const currentIndex = items.indexOf(document.activeElement as HTMLElement);
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowDown') nextIndex = (currentIndex + 1) % items.length;
+    else if (event.key === 'ArrowUp') nextIndex = (currentIndex - 1 + items.length) % items.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = items.length - 1;
+    else if (event.key === 'Tab') {
+      setIsUserMenuOpen(false);
+      return;
+    }
+    if (nextIndex !== null) {
+      event.preventDefault();
+      items[nextIndex]?.focus();
+    }
+  };
 
   const isActive = (item: (typeof NAV_ITEMS)[number]) => {
     if (item.path === '/') return pathname === '/';
@@ -85,16 +115,26 @@ export default function MarginNav() {
           </svg>
         </Link>
         <button
+          ref={triggerRef}
           type="button"
           className="spec-user-avatar"
           aria-label={t('nav.open_profile')}
           aria-expanded={isUserMenuOpen}
+          aria-haspopup="menu"
+          aria-controls="spec-user-menu"
           onClick={() => setIsUserMenuOpen((open) => !open)}
         >
           {avatarLetter}
         </button>
         {isUserMenuOpen && (
-          <div className="spec-user-menu" role="menu" aria-label={t('nav.user_menu')}>
+          <div
+            ref={menuListRef}
+            id="spec-user-menu"
+            className="spec-user-menu"
+            role="menu"
+            aria-label={t('nav.user_menu')}
+            onKeyDown={onMenuKeyDown}
+          >
             <div className="spec-user-menu-head">
               <span className="spec-user-menu-avatar">{avatarLetter}</span>
               <div>

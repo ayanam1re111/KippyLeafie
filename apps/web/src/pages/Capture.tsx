@@ -16,13 +16,14 @@ import {
 import type { ShelfDisplayBook } from '../data/shelfDisplay'
 import '../styles/home.css'
 
-type CaptureMode = 'note' | 'excerpt' | 'thought'
+type CaptureMode = 'excerpt' | 'thought'
+
+const CAPTURE_MODES: CaptureMode[] = ['excerpt', 'thought']
 
 const DRAFT_KEY = 'margin.capture.draft.v1'
 
 type CaptureDraft = {
   mode: CaptureMode
-  title: string
   bookId: string
   excerpt: string
   note: string
@@ -30,8 +31,7 @@ type CaptureDraft = {
 }
 
 const EMPTY_DRAFT: CaptureDraft = {
-  mode: 'note',
-  title: '',
+  mode: 'excerpt',
   bookId: '',
   excerpt: '',
   note: '',
@@ -44,9 +44,28 @@ function readDraft(): CaptureDraft | null {
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<CaptureDraft>
     if (typeof parsed.note !== 'string' && typeof parsed.excerpt !== 'string') return null
-    return { ...EMPTY_DRAFT, ...parsed }
+    // 旧草稿里的 note 模式已合并为 thought，保留已输入的文字。
+    const legacyMode = (parsed.mode as string | undefined) === 'note' ? 'thought' : parsed.mode
+    const draft: CaptureDraft = {
+      mode: CAPTURE_MODES.includes(legacyMode as CaptureMode) ? (legacyMode as CaptureMode) : EMPTY_DRAFT.mode,
+      bookId: typeof parsed.bookId === 'string' ? parsed.bookId : '',
+      excerpt: typeof parsed.excerpt === 'string' ? parsed.excerpt : '',
+      note: typeof parsed.note === 'string' ? parsed.note : '',
+      page: typeof parsed.page === 'string' ? parsed.page : '',
+    }
+    if (!draft.bookId && !draft.excerpt && !draft.note && !draft.page) return null
+    return draft
   } catch {
     return null
+  }
+}
+
+function persistDraft(draft: CaptureDraft | null): void {
+  try {
+    if (draft) window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+    else window.localStorage.removeItem(DRAFT_KEY)
+  } catch {
+    // Storage unavailable (private mode / quota); the form still works in memory.
   }
 }
 
@@ -65,23 +84,29 @@ export default function Capture() {
   const { status: authStatus } = useAuth()
   const { t } = useI18n()
   const { books } = useLibraryBooks()
-  const { fragments: recentFragments, loading: recentLoading, refresh: refreshRecent } =
-    useRecentFragments(6)
+  const {
+    fragments: recentFragments,
+    loading: recentLoading,
+    error: recentError,
+    refresh: refreshRecent,
+  } = useRecentFragments(6)
 
-  const [mode, setMode] = useState<CaptureMode>(EMPTY_DRAFT.mode)
-  const [title, setTitle] = useState(EMPTY_DRAFT.title)
-  const [bookId, setBookId] = useState(EMPTY_DRAFT.bookId)
-  const [excerpt, setExcerpt] = useState(EMPTY_DRAFT.excerpt)
-  const [note, setNote] = useState(EMPTY_DRAFT.note)
-  const [page, setPage] = useState(EMPTY_DRAFT.page)
+  const [initialDraft] = useState<CaptureDraft | null>(() => readDraft())
+  const [mode, setMode] = useState<CaptureMode>(initialDraft?.mode ?? EMPTY_DRAFT.mode)
+  const [bookId, setBookId] = useState(initialDraft?.bookId ?? EMPTY_DRAFT.bookId)
+  const [excerpt, setExcerpt] = useState(initialDraft?.excerpt ?? EMPTY_DRAFT.excerpt)
+  const [note, setNote] = useState(initialDraft?.note ?? EMPTY_DRAFT.note)
+  const [page, setPage] = useState(initialDraft?.page ?? EMPTY_DRAFT.page)
   const [bookQuery, setBookQuery] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveMessage, setSaveMessage] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
-  const [draftStatus, setDraftStatus] = useState<'' | 'restored' | 'saved'>('')
+  const [draftStatus, setDraftStatus] = useState<'' | 'restored' | 'saved'>(
+    initialDraft ? 'restored' : '',
+  )
   const [detail, setDetail] = useState<ApiFragment | null>(null)
 
   const isAuthenticated = authStatus === 'authenticated'
-  const isDirty = Boolean(title || bookId || excerpt || note || page) || mode !== 'note'
+  const isDirty = Boolean(bookId || excerpt || note || page)
 
   useEffect(() => {
     document.title = `${t('capture.hero1')} ${t('capture.hero2')} — MARGIN / CAPTURE`
@@ -95,32 +120,17 @@ export default function Capture() {
   }, [])
 
   useEffect(() => {
-    const draft = readDraft()
-    if (!draft) return
-    setMode(draft.mode)
-    setTitle(draft.title)
-    setBookId(draft.bookId)
-    setExcerpt(draft.excerpt)
-    setNote(draft.note)
-    setPage(draft.page)
-    setDraftStatus('restored')
-  }, [])
-
-  useEffect(() => {
     if (!isDirty) {
-      window.localStorage.removeItem(DRAFT_KEY)
-      setDraftStatus('')
+      persistDraft(null)
+      setDraftStatus((current) => (current === 'restored' ? current : ''))
       return
     }
     const timer = window.setTimeout(() => {
-      window.localStorage.setItem(
-        DRAFT_KEY,
-        JSON.stringify({ mode, title, bookId, excerpt, note, page }),
-      )
+      persistDraft({ mode, bookId, excerpt, note, page })
       setDraftStatus('saved')
     }, 600)
     return () => window.clearTimeout(timer)
-  }, [mode, title, bookId, excerpt, note, page, isDirty])
+  }, [mode, bookId, excerpt, note, page, isDirty])
 
   const bookById = useMemo(() => {
     const map = new Map<string, ShelfDisplayBook>()
@@ -142,10 +152,13 @@ export default function Capture() {
   const recentlyAdded = matchingBooks.slice(0, 3)
 
   const clearForm = () => {
-    setTitle('')
+    setMode(EMPTY_DRAFT.mode)
+    setBookId('')
     setExcerpt('')
     setNote('')
     setPage('')
+    persistDraft(null)
+    setDraftStatus('')
     setSaveMessage(null)
   }
 
@@ -171,7 +184,6 @@ export default function Capture() {
     setSaveMessage(null)
     try {
       const base = {
-        title: title.trim() || null,
         book_id: bookId || null,
       }
       if (mode === 'excerpt') {
@@ -185,13 +197,11 @@ export default function Capture() {
       } else {
         await fragmentsApi.create({
           ...base,
-          kind: mode === 'note' ? 'note' : 'thought',
+          kind: 'thought',
           content_text: trimmedNote,
         })
       }
       clearForm()
-      window.localStorage.removeItem(DRAFT_KEY)
-      setDraftStatus('')
       setSaveMessage({ text: t('capture.captured'), kind: 'ok' })
       refreshRecent()
     } catch (err) {
@@ -204,6 +214,12 @@ export default function Capture() {
     }
   }
 
+  const deleteRecentFragment = async (id: string) => {
+    await fragmentsApi.remove(id)
+    setDetail(null)
+    refreshRecent()
+  }
+
   const detailRecord = detail
     ? toCaptureRecord(
         detail,
@@ -211,6 +227,7 @@ export default function Capture() {
         { independentLabel: t('capture.independent'), authorLabel: t('common.your_archive') },
       )
     : null
+  const recentShown = recentFragments.slice(0, 3)
 
   return (
     <div className="spec-page capture-editor-page">
@@ -258,7 +275,6 @@ export default function Capture() {
           </header>
           <div className="capture-tabs" role="tablist" aria-label={t('capture.modes_aria')}>
             {([
-              ['note', 'capture.mode_note', 'capture.mode_note_helper'],
               ['excerpt', 'capture.mode_excerpt', 'capture.mode_excerpt_helper'],
               ['thought', 'capture.mode_thought', 'capture.mode_thought_helper'],
             ] as Array<[CaptureMode, string, string]>).map(([key, label, helper]) => (
@@ -269,13 +285,8 @@ export default function Capture() {
             ))}
           </div>
 
-          <div className="capture-title-row">
-            <label>{t('capture.title_label')}</label>
-            <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t('capture.title_ph')} />
-          </div>
-
           <div className="capture-book-row">
-            <label>{t('capture.book_label')}</label>
+            <label htmlFor="capture-book-select">{t('capture.book_label')}</label>
             <div className="capture-book-picker">
               {selectedBook
                 ? <img src={selectedBook.cover} alt="" />
@@ -285,6 +296,7 @@ export default function Capture() {
                 <small>{selectedBook ? selectedBook.author : t('capture.book_optional')}</small>
               </span>
               <select
+                id="capture-book-select"
                 value={bookId}
                 onChange={(event) => setBookId(event.target.value)}
                 aria-label={t('capture.select_book')}
@@ -301,10 +313,11 @@ export default function Capture() {
           {mode === 'excerpt' && (
             <>
               <div className="capture-excerpt-row">
-                <label>{t('capture.excerpt_label')}</label>
+                <label htmlFor="capture-excerpt">{t('capture.excerpt_label')}</label>
                 <div className="capture-quote-box">
                   <span>“</span>
                   <textarea
+                    id="capture-excerpt"
                     value={excerpt}
                     onChange={(event) => setExcerpt(event.target.value)}
                     placeholder={t('capture.excerpt_ph')}
@@ -313,21 +326,23 @@ export default function Capture() {
               </div>
 
               <div className="capture-page-row">
-                <label>{t('capture.page_label')}</label>
-                <input value={page} onChange={(event) => setPage(event.target.value)} placeholder="42" />
+                <label htmlFor="capture-page">{t('capture.page_label')}</label>
+                <input
+                  id="capture-page"
+                  value={page}
+                  onChange={(event) => setPage(event.target.value)}
+                  placeholder="42"
+                />
               </div>
             </>
           )}
 
           <div className="capture-note-row">
-            <label>
-              {mode === 'thought'
-                ? t('capture.thought_label')
-                : mode === 'excerpt'
-                  ? t('capture.margin_note_label')
-                  : t('capture.note_label')}
+            <label htmlFor="capture-note">
+              {mode === 'thought' ? t('capture.thought_label') : t('capture.margin_note_label')}
             </label>
             <textarea
+              id="capture-note"
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder={mode === 'excerpt' ? t('capture.excerpt_note_ph') : t('capture.note_ph')}
@@ -383,32 +398,42 @@ export default function Capture() {
         <section className="capture-recents" aria-label={t('capture.aria_recents')}>
           <header>
             <strong>{t('capture.recent_captures')}</strong>
-            <span>{recentLoading ? '—' : t('capture.entries', { n: recentFragments.length })}</span>
+            <span>{recentLoading ? '—' : t('capture.entries', { n: recentShown.length })}</span>
           </header>
-          <div className="capture-recent-cards">
-            {recentFragments.slice(0, 3).map((fragment) => {
-              const book = fragment.book_id ? bookById.get(fragment.book_id) : undefined
-              return (
-                <button
-                  key={fragment.id}
-                  type="button"
-                  className="capture-recent-card"
-                  onClick={() => setDetail(fragment)}
-                >
-                  <time>{formatCaptureDate(fragment.created_at)}</time>
-                  <strong>
-                    {fragment.title ?? truncate(fragmentDisplayText(fragment))}
-                  </strong>
-                  <span>{(book?.title ?? t('capture.independent')).toUpperCase()}</span>
-                </button>
-              )
-            })}
-          </div>
+          {recentError ? (
+            <p className="capture-empty-note" role="alert">{t('capture.recent_error')}</p>
+          ) : !recentLoading && recentShown.length === 0 ? (
+            <p className="capture-empty-note">{t('capture.no_recents')}</p>
+          ) : (
+            <div className="capture-recent-cards">
+              {recentShown.map((fragment) => {
+                const book = fragment.book_id ? bookById.get(fragment.book_id) : undefined
+                return (
+                  <button
+                    key={fragment.id}
+                    type="button"
+                    className="capture-recent-card"
+                    onClick={() => setDetail(fragment)}
+                  >
+                    <time>{formatCaptureDate(fragment.created_at)}</time>
+                    <strong>
+                      {truncate(fragmentDisplayText(fragment))}
+                    </strong>
+                    <span>{(book?.title ?? t('capture.independent')).toUpperCase()}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </section>
       </main>
 
       {detailRecord && (
-        <FragmentDetail fragment={detailRecord} onClose={() => setDetail(null)} />
+        <FragmentDetail
+          fragment={detailRecord}
+          onClose={() => setDetail(null)}
+          onDelete={isAuthenticated ? deleteRecentFragment : undefined}
+        />
       )}
     </div>
   )

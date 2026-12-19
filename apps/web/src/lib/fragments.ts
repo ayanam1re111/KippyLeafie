@@ -40,14 +40,17 @@ export function toCaptureRecord(
   options: RecordOptions = {},
 ): FragmentRecord {
   const index = options.index ?? 0
+  const hasExcerpt = Boolean(fragment.excerpt_text && fragment.excerpt_text.trim())
   const front = fragment.excerpt_text ?? fragment.content_text ?? fragment.title ?? ''
-  const back = fragment.excerpt_text ? fragment.content_text ?? '' : ''
+  // 只有真正的书摘才有「另一面」批注；独立想法不伪造批注。
+  const annotation = hasExcerpt ? fragment.content_text ?? '' : ''
 
   return {
     id: fragment.id,
     type: TYPE_LABELS[fragment.kind],
+    origin: hasExcerpt ? 'excerpt' : 'thought',
     body: front,
-    annotation: back || (fragment.kind === 'thought' ? options.independentLabel ?? 'An independent thought.' : ''),
+    annotation,
     book: book?.title ?? options.independentLabel ?? 'Independent thought',
     author: book?.author ?? options.authorLabel ?? 'Your archive',
     date: formatCaptureDate(fragment.created_at),

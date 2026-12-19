@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import gsap from 'gsap';
 import { PALETTE } from '../three/palette';
 import { paintTagFront, paintTagBack } from '../three/cardTexture';
+import { DEFAULT_PALETTE } from '../lib/color';
 import type { FragmentRecord } from '../data/fragments';
 
 type DriftFieldProps = {
@@ -261,9 +262,9 @@ export function DriftField(props: DriftFieldProps) {
 
     const cardMaterialsFor = (fragment: FragmentRecord, slotIndex: number) => {
       const frontCanvas = document.createElement('canvas');
-      paintTagFront(frontCanvas, fragment, slotIndex);
+      paintTagFront(frontCanvas, fragment, slotIndex, DEFAULT_PALETTE);
       const backCanvas = document.createElement('canvas');
-      paintTagBack(backCanvas, fragment, slotIndex);
+      paintTagBack(backCanvas, fragment, slotIndex, DEFAULT_PALETTE);
       const frontTexture = new THREE.CanvasTexture(frontCanvas);
       frontTexture.colorSpace = THREE.SRGBColorSpace;
       frontTexture.anisotropy = 4;

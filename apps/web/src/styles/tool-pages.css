@@ -60,6 +60,36 @@
   color: rgba(17, 17, 17, .62);
 }
 
+.search-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  color: #8a2f2f;
+}
+
+.tool-retry {
+  appearance: none;
+  padding: 5px 14px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  font-family: var(--spec-mono);
+  font-size: 11px;
+  letter-spacing: .1em;
+  color: inherit;
+  cursor: pointer;
+}
+
+.tool-retry:hover {
+  background: rgba(138, 47, 47, .08);
+}
+
+.settings-section > .settings-status {
+  display: block;
+  margin-top: 12px;
+}
+
 .tool-empty {
   display: grid;
   justify-items: start;
@@ -310,6 +340,81 @@
 
 .settings-field input:focus {
   border-color: #111111;
+}
+
+.settings-palettes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.settings-palette-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(17, 17, 17, .22);
+  background: #F2F2F2;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s;
+}
+
+.settings-palette-card:hover {
+  border-color: #111111;
+}
+
+.settings-palette-card.is-active {
+  border-color: #111111;
+  box-shadow: inset 0 0 0 1px #111111;
+}
+
+.settings-palette-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: 34px;
+}
+
+.settings-palette-swatches i {
+  display: block;
+}
+
+.settings-palette-name {
+  font-family: var(--spec-mono);
+  font-size: 10px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #111111;
+}
+
+.settings-color-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.settings-color-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.settings-color-input input[type="color"] {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(17, 17, 17, .35);
+  background: transparent;
+  cursor: pointer;
+}
+
+.settings-color-input span {
+  font-family: var(--spec-mono);
+  font-size: 11px;
+  letter-spacing: .08em;
+  color: rgba(17, 17, 17, .7);
 }
 
 .settings-locale-row {

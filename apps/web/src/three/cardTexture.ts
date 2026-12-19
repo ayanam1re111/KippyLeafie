@@ -1,6 +1,6 @@
 // MARGIN · 热敏小票（Receipt）视觉吊牌
 import * as THREE from 'three';
-import { TAG_ACCENTS, TAG_PAPERS } from './palette';
+import type { Palette } from '../lib/color';
 import type { FragmentRecord } from '../data/fragments';
 
 export const TAG_W = 2.1;   // 小票宽
@@ -21,21 +21,59 @@ function rng(seed: number) {
   };
 }
 
+// 中日韩字符与全角标点：逐字可断行；拉丁文按词断行。
+const CJK = /[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/;
+
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
-  const words = text.split(' ');
+  // 先把文本切成可断行的单元：CJK 每字一个，拉丁文按空格分词。
+  const tokens: string[] = [];
+  let word = '';
+  for (const ch of text) {
+    if (CJK.test(ch) || ch === ' ') {
+      if (word) { tokens.push(word); word = ''; }
+      tokens.push(ch);
+    } else {
+      word += ch;
+    }
+  }
+  if (word) tokens.push(word);
+
   const lines: string[] = [];
   let line = '';
-  for (const word of words) {
-    const test = line ? `${line} ${word}` : word;
+  for (const rawToken of tokens) {
+    if (rawToken === ' ' && !line) continue;
+    // Overlong single tokens (URLs, long names) are broken by character instead of overflowing.
+    if (rawToken !== ' ' && ctx.measureText(rawToken).width > maxWidth) {
+      for (const ch of rawToken) {
+        const test = line + ch;
+        if (ctx.measureText(test).width > maxWidth && line) {
+          lines.push(line);
+          line = ch;
+        } else {
+          line = test;
+        }
+      }
+      continue;
+    }
+    const test = line + rawToken;
     if (ctx.measureText(test).width > maxWidth && line) {
       lines.push(line);
-      line = word;
+      line = rawToken === ' ' ? '' : rawToken;
     } else {
       line = test;
     }
   }
   if (line) lines.push(line);
   return lines;
+}
+
+function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let out = text;
+  while (out.length > 1 && ctx.measureText(`${out}…`).width > maxWidth) {
+    out = out.slice(0, -1);
+  }
+  return `${out.trimEnd()}…`;
 }
 
 function dashed(ctx: CanvasRenderingContext2D, x1: number, x2: number, y: number) {
@@ -65,16 +103,14 @@ function receiptPath(ctx: CanvasRenderingContext2D, w: number, h: number, tooth 
 }
 
 /** 正面：热敏小票 */
-export function paintTagFront(canvas: HTMLCanvasElement, fragment: FragmentRecord, slotIndex: number): void {
+export function paintTagFront(canvas: HTMLCanvasElement, fragment: FragmentRecord, slotIndex: number, palette: Palette): void {
   canvas.width = TW;
   canvas.height = TH;
   const ctx = canvas.getContext('2d')!;
   const w = TW, h = TH;
-  const { paper } = TAG_PAPERS[slotIndex % TAG_PAPERS.length];
-  const accent = TAG_ACCENTS[slotIndex % TAG_ACCENTS.length];
-  const dark = paper === '#793F4D';
-  const ink = dark ? '#EDEAE2' : '#2A2D33';
-  const soft = dark ? 'rgba(237,234,226,0.7)' : '#7A8089';
+  const spec = palette.papers[slotIndex % palette.papers.length];
+  const { paper, ink, dark, soft } = spec;
+  const accent = palette.line;
   const m = Math.round(w * 0.09);
   const u = w / 640;
   const tooth = 22;
@@ -95,52 +131,85 @@ export function paintTagFront(canvas: HTMLCanvasElement, fragment: FragmentRecor
   }
 
   const cx = w / 2;
-  let y = tooth + 64 * u;
+
+  // 排版参数：加大顶部留白与行距，并按可用空间自适应，避免文字挤在票面上半部。
+  const titleLH = 56 * u;
+  const quoteLHMax = 46 * u;
+  const headSec = 38 * u;
+  const authorSec = 36 * u;
+  const orderSec = (28 + 30 + 10 + 32) * u;
+  const bottomBlock = 354 * u;
+  const topPad = 84 * u;
+  const safeBottom = h - 26 * u - 16 * u;
+  const available = safeBottom - tooth;
+
+  // 先按绘制字体折行，再根据剩余空间排版。
+  ctx.textAlign = 'center';
+  ctx.font = `700 ${54 * u}px ${MONO}`;
+  const bookLines = wrapText(ctx, fragment.book.toUpperCase(), w - m * 2).slice(0, 3);
+  ctx.font = `700 ${38 * u}px ${MONO}`;
+  let quoteLines = wrapText(ctx, `"${fragment.body}"`, w - m * 2).slice(0, 6);
+
+  const fixedTop = topPad + headSec + bookLines.length * titleLH + authorSec + orderSec;
+  const spaceForQuote = available - fixedTop - 2 * u - bottomBlock;
+  let quoteLH = quoteLHMax;
+  if (quoteLines.length * quoteLH > spaceForQuote) {
+    // 先收紧行距；仍放不下时，仅裁掉末尾并加省略号。
+    quoteLH = Math.max(40 * u, spaceForQuote / Math.max(1, quoteLines.length));
+    const fit = Math.max(1, Math.floor(spaceForQuote / quoteLH));
+    if (quoteLines.length > fit) {
+      quoteLines = quoteLines.slice(0, fit);
+      quoteLines[quoteLines.length - 1] = `${quoteLines[quoteLines.length - 1]}…`;
+    }
+  }
+  const needed = fixedTop + quoteLines.length * quoteLH + 2 * u + bottomBlock;
+  const extra = Math.min(40 * u, Math.max(0, (available - needed) * 0.5));
+
+  let y = tooth + topPad + extra;
 
   // 小票抬头（居中，小字）
   ctx.textAlign = 'center';
   ctx.fillStyle = soft;
   ctx.font = `400 ${16 * u}px ${MONO}`;
   ctx.fillText(`*** READING RECEIPT — N°${String(slotIndex + 1).padStart(2, '0')} ***`, cx, y);
-  y += 38 * u;
+  y += headSec;
 
   // 书名 = 居中主标题（大）
   ctx.fillStyle = ink;
-  ctx.font = `700 ${44 * u}px ${MONO}`;
-  const bookLines = wrapText(ctx, fragment.book.toUpperCase(), w - m * 2);
-  for (const line of bookLines.slice(0, 2)) {
+  ctx.font = `700 ${54 * u}px ${MONO}`;
+  for (const line of bookLines) {
     ctx.fillText(line, cx, y);
-    y += 38 * u;
+    y += titleLH;
   }
   ctx.font = `italic 400 ${17 * u}px ${MONO}`;
   ctx.fillStyle = soft;
-  ctx.fillText(fragment.author, cx, y);
-  y += 34 * u;
-  dashed(ctx, m, w - m, y); y += 26 * u;
+  ctx.fillText(fitText(ctx, fragment.author, w - m * 2), cx, y);
+  y += authorSec;
+  dashed(ctx, m, w - m, y); y += 28 * u;
 
   // 订单信息（左右两栏，紧凑）
+  const colW = (w - m * 2) * 0.46;
   ctx.textAlign = 'left';
   ctx.font = `700 ${20 * u}px ${MONO}`;
   ctx.fillStyle = ink;
   ctx.fillText(`ORDER N°${String(slotIndex + 1).padStart(2, '0')}`, m, y);
   ctx.textAlign = 'right';
-  ctx.fillText(fragment.type.toUpperCase().slice(0, 12), w - m, y);
+  ctx.fillText(fitText(ctx, fragment.type.toUpperCase(), colW), w - m, y);
   ctx.textAlign = 'left';
   y += 30 * u;
-  ctx.fillText(`DATE ${fragment.date}`, m, y);
+  ctx.fillText(fitText(ctx, `DATE ${fragment.date}`, colW), m, y);
   ctx.textAlign = 'right';
-  ctx.fillText(fragment.locator.toUpperCase().slice(0, 14), w - m, y);
+  ctx.fillText(fitText(ctx, fragment.locator.toUpperCase(), colW), w - m, y);
   ctx.textAlign = 'left';
   y += 10 * u;
-  dashed(ctx, m, w - m, y); y += 30 * u;
+  dashed(ctx, m, w - m, y); y += 32 * u;
 
   // 书摘（大字号，铺满中部）
-  ctx.font = `700 ${31 * u}px ${MONO}`;
+  ctx.font = `700 ${38 * u}px ${MONO}`;
   ctx.fillStyle = ink;
-  const quoteLines = wrapText(ctx, `"${fragment.body}"`, w - m * 2);
-  for (const line of quoteLines.slice(0, 7)) {
+  for (const line of quoteLines) {
     ctx.fillText(line, m, y);
-    y += 40 * u;
+    y += quoteLH;
   }
   y += 2 * u;
 
@@ -193,7 +262,7 @@ export function paintTagFront(canvas: HTMLCanvasElement, fragment: FragmentRecor
   }
   ctx.textAlign = 'center';
   ctx.font = `400 ${14 * u}px ${MONO}`;
-  ctx.fillText(`FRG-${fragment.id.toUpperCase()}`, cx, y + 76 * u);
+  ctx.fillText(fitText(ctx, `FRG-${fragment.id.toUpperCase()}`, w - m * 2), cx, y + 76 * u);
   y += 116 * u;
 
   ctx.font = `700 ${23 * u}px ${MONO}`;
@@ -211,14 +280,16 @@ export function paintTagFront(canvas: HTMLCanvasElement, fragment: FragmentRecor
   ctx.restore();
 }
 
-/** 背面：小票背面 */
-export function paintTagBack(canvas: HTMLCanvasElement, fragment: FragmentRecord, slotIndex: number): void {
-  canvas.width = 512;
-  canvas.height = 972;
+/** 背面：小票背面（与正面保持相同宽高比，避免贴图被拉伸） */
+export function paintTagBack(canvas: HTMLCanvasElement, fragment: FragmentRecord, slotIndex: number, palette: Palette): void {
+  const w = 512;
+  const h = Math.round((w * TAG_H) / TAG_W);
+  canvas.width = w;
+  canvas.height = h;
   const ctx = canvas.getContext('2d')!;
-  const w = 512, h = 972;
-  const { paper } = TAG_PAPERS[slotIndex % TAG_PAPERS.length];
-  const dark = paper === '#793F4D';
+  const spec = palette.papers[slotIndex % palette.papers.length];
+  const paper = spec.paper;
+  const dark = spec.dark;
   const rand = rng(slotIndex * 331 + 7);
 
   receiptPath(ctx, w, h, 18);
@@ -247,20 +318,24 @@ export function paintTagBack(canvas: HTMLCanvasElement, fragment: FragmentRecord
   ctx.setLineDash([6, 5]);
   ctx.beginPath(); ctx.moveTo(w * 0.2, h / 2 + 44); ctx.lineTo(w * 0.8, h / 2 + 44); ctx.stroke();
   ctx.font = `400 13px ${MONO}`;
-  ctx.fillText(`N°${String(slotIndex + 1).padStart(2, '0')} · ${fragment.date}`, w / 2, h / 2 + 78);
+  ctx.fillText(
+    fitText(ctx, `N°${String(slotIndex + 1).padStart(2, '0')} · ${fragment.date}`, w * 0.66),
+    w / 2,
+    h / 2 + 78,
+  );
   ctx.textAlign = 'left';
   ctx.restore();
 }
 
-export function makeTagTextures(fragment: FragmentRecord, slotIndex: number) {
+export function makeTagTextures(fragment: FragmentRecord, slotIndex: number, palette: Palette) {
   const frontCanvas = document.createElement('canvas');
-  paintTagFront(frontCanvas, fragment, slotIndex);
+  paintTagFront(frontCanvas, fragment, slotIndex, palette);
   const front = new THREE.CanvasTexture(frontCanvas);
   front.colorSpace = THREE.SRGBColorSpace;
   front.anisotropy = 8;
 
   const backCanvas = document.createElement('canvas');
-  paintTagBack(backCanvas, fragment, slotIndex);
+  paintTagBack(backCanvas, fragment, slotIndex, palette);
   const back = new THREE.CanvasTexture(backCanvas);
   back.colorSpace = THREE.SRGBColorSpace;
   back.anisotropy = 8;
@@ -268,9 +343,11 @@ export function makeTagTextures(fragment: FragmentRecord, slotIndex: number) {
   return { front, back };
 }
 
-export function makeTagMaterials(fragment: FragmentRecord, slotIndex: number) {
-  const { front, back } = makeTagTextures(fragment, slotIndex);
-  const paperColor = new THREE.Color(TAG_PAPERS[slotIndex % TAG_PAPERS.length].paper);
+export type TagMaterials = THREE.MeshStandardMaterial[];
+
+export function makeTagMaterials(fragment: FragmentRecord, slotIndex: number, palette: Palette): TagMaterials {
+  const { front, back } = makeTagTextures(fragment, slotIndex, palette);
+  const paperColor = new THREE.Color(palette.papers[slotIndex % palette.papers.length].paper);
   const edge = new THREE.MeshStandardMaterial({
     color: paperColor.multiplyScalar(0.9),
     roughness: 0.58,
@@ -301,4 +378,16 @@ export function makeTagMaterials(fragment: FragmentRecord, slotIndex: number) {
     envMapIntensity: 1.18,
   });
   return [edge, edge, edge, edge, faceF, faceB];
+}
+
+export function disposeTagMaterials(materials: TagMaterials | null): void {
+  if (!materials) return;
+  const seen = new Set<THREE.Material>();
+  for (const material of materials) {
+    if (seen.has(material)) continue;
+    seen.add(material);
+    const map = (material as THREE.MeshStandardMaterial).map;
+    if (map) map.dispose();
+    material.dispose();
+  }
 }

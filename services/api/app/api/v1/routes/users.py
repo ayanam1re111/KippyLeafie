@@ -10,6 +10,7 @@ from app.api.v1.schemas import (
     ProfileUpdate,
     UserResponse,
 )
+from app.api.v1.utils import reject_null_fields
 from app.db.models import (
     Book,
     Connection,
@@ -31,6 +32,7 @@ def get_me(user: CurrentUser) -> User:
 @router.patch("", response_model=UserResponse)
 def update_me(payload: ProfileUpdate, user: CurrentUser, db: SessionDep) -> User:
     changes = payload.model_dump(exclude_unset=True)
+    reject_null_fields(changes, {"locale"})
     for field, value in changes.items():
         setattr(user, field, value)
     db.commit()
@@ -46,7 +48,7 @@ def export_archive(user: CurrentUser, db: SessionDep) -> dict:
     fragments = list(
         db.scalars(
             select(Fragment)
-            .where(Fragment.user_id == user.id)
+            .where(Fragment.user_id == user.id, Fragment.deleted_at.is_(None))
             .order_by(Fragment.created_at)
         ).all()
     )
@@ -57,11 +59,15 @@ def export_archive(user: CurrentUser, db: SessionDep) -> dict:
             .order_by(ReadingLog.date)
         ).all()
     )
-    connections = list(
-        db.scalars(
+    alive_ids = {fragment.id for fragment in fragments}
+    connections = [
+        connection
+        for connection in db.scalars(
             select(Connection).where(Connection.user_id == user.id)
         ).all()
-    )
+        if connection.from_fragment_id in alive_ids
+        and connection.to_fragment_id in alive_ids
+    ]
     conversations = list(
         db.scalars(
             select(Conversation).where(Conversation.user_id == user.id)

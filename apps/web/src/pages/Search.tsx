@@ -4,8 +4,14 @@ import MarginNav from '../components/MarginNav';
 import { searchApi, type ApiSearchResponse } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useI18n } from '../lib/i18n';
-import { titleToSlug } from '../data/books';
 import '../styles/tool-pages.css';
+
+const KIND_KEYS: Record<string, string> = {
+  highlight: 'kind.highlight',
+  note: 'kind.note',
+  reflection: 'kind.reflection',
+  thought: 'kind.thought',
+};
 
 export default function Search() {
   const { status } = useAuth();
@@ -13,14 +19,21 @@ export default function Search() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [input, setInput] = useState(searchParams.get('q') ?? '');
+  const qParam = searchParams.get('q') ?? '';
+  const [input, setInput] = useState(qParam);
   const [results, setResults] = useState<ApiSearchResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     document.title = `${t('search.title')} — MARGIN / SEARCH`;
   }, [t]);
+
+  // URL 变化（前进/后退、外部链接）时同步输入框，但不打断正在输入的相同查询。
+  useEffect(() => {
+    setInput((current) => (current.trim() === qParam ? current : qParam));
+  }, [qParam]);
 
   useEffect(() => {
     if (status !== 'authenticated') {
@@ -61,7 +74,7 @@ export default function Search() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [input, status, setSearchParams, t]);
+  }, [input, status, setSearchParams, t, version]);
 
   const clearInput = useCallback(() => {
     setInput('');
@@ -105,7 +118,12 @@ export default function Search() {
         ) : loading ? (
           <p className="tool-note">{t('common.loading')}</p>
         ) : error ? (
-          <p className="tool-note">{error}</p>
+          <div className="tool-note search-error" role="alert">
+            <span>{error}</span>
+            <button type="button" className="tool-retry" onClick={() => setVersion((v) => v + 1)}>
+              {t('common.retry')}
+            </button>
+          </div>
         ) : results ? (
           <>
             <p className="tool-meta">{t('search.result_count', { n: total })}</p>
@@ -114,7 +132,7 @@ export default function Search() {
               <section className="search-group">
                 <h2>{t('search.books')}</h2>
                 {results.books.map((book) => (
-                  <Link key={book.id} className="search-book" to={`/book/${titleToSlug(book.title)}`}>
+                  <Link key={book.id} className="search-book" to={`/book/${book.id}`}>
                     {book.cover_url ? (
                       <img src={book.cover_url} alt="" />
                     ) : (
@@ -132,23 +150,31 @@ export default function Search() {
             {results.fragments.length > 0 && (
               <section className="search-group">
                 <h2>{t('search.fragments')}</h2>
-                {results.fragments.map((fragment) => (
+                {results.fragments.map((fragment) => {
+                  const kindKey = KIND_KEYS[fragment.kind];
+                  const text =
+                    fragment.excerpt_text?.trim() ||
+                    fragment.content_text?.trim() ||
+                    fragment.title ||
+                    '';
+                  return (
                   <button
                     key={fragment.id}
                     type="button"
                     className="search-fragment"
                     onClick={() => navigate(`/circulation?focus=${fragment.id}`)}
                   >
-                    <span className="search-fragment-kind">{fragment.kind}</span>
-                    <p>
-                      {fragment.excerpt_text ?? fragment.content_text ?? fragment.title ?? ''}
-                    </p>
+                    <span className="search-fragment-kind">
+                      {kindKey ? t(kindKey) : fragment.kind}
+                    </span>
+                    <p>{text}</p>
                     <small>
                       {fragment.book_title ?? t('common.independent_thought')}
                       {fragment.page ? ` · ${t('ai.fragment_page', { page: fragment.page })}` : ''}
                     </small>
                   </button>
-                ))}
+                  );
+                })}
               </section>
             )}
 

@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     llm_model: str = "deepseek-flash"
     llm_timeout_seconds: float = 60.0
 
+    media_dir: str = "media"
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def parse_cors_origins(cls, value: object) -> object:

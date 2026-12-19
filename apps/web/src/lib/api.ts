@@ -109,12 +109,18 @@ export async function apiStream(
   if (buffer.trim()) handleBlock(buffer)
 }
 
+export type ThemePreference = {
+  preset: string
+  colors: string[]
+}
+
 export type User = {
   id: string
   email: string | null
   phone: string | null
   display_name: string | null
   locale: string
+  theme?: ThemePreference | null
   created_at: string
 }
 
@@ -238,6 +244,31 @@ export const booksApi = {
     }),
   remove: (id: string) => apiRequest<void>(`/books/${id}`, { method: 'DELETE' }),
   archive: (id: string) => apiRequest<BookArchiveResponse>(`/books/${id}/archive`),
+  lookup: (title: string) =>
+    apiRequest<BookLookupResult>('/books/lookup', {
+      method: 'POST',
+      body: JSON.stringify({ title }),
+    }),
+}
+
+export type BookLookupResult = {
+  author: string | null
+  description: string | null
+}
+
+export type CoverResponse = { url: string }
+
+export const coversApi = {
+  upload: (dataUrl: string) =>
+    apiRequest<CoverResponse>('/covers/upload', {
+      method: 'POST',
+      body: JSON.stringify({ data_url: dataUrl }),
+    }),
+  fetch: (params: { isbn?: string; title?: string; author?: string }) =>
+    apiRequest<CoverResponse>('/covers/fetch', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
 }
 
 export type ApiFragmentKind = 'highlight' | 'note' | 'reflection' | 'thought'
@@ -352,6 +383,7 @@ export type ApiHomeBatch = {
 export const homeApi = {
   current: () => apiRequest<ApiHomeBatch>('/home/batches/current'),
   next: () => apiRequest<ApiHomeBatch>('/home/batches/next', { method: 'POST' }),
+  snoozed: () => apiRequest<ApiFragment[]>('/home/snoozed'),
 }
 
 export type ApiConnectionStatus = 'suggested' | 'confirmed' | 'dismissed'
@@ -437,7 +469,7 @@ export const searchApi = {
 
 export type ApiReadingLog = {
   id: string
-  book_id: string
+  book_id: string | null
   date: string
   progress_page: number | null
   progress_percent: number | null
@@ -446,23 +478,29 @@ export type ApiReadingLog = {
   created_at: string
 }
 
+export type ReadingLogPayload = {
+  date?: string | null
+  progress_page?: number | null
+  progress_percent?: number | null
+  duration_minutes?: number | null
+  note?: string | null
+}
+
 export const readingApi = {
   list: (bookId: string) =>
     apiRequest<ApiReadingLog[]>(`/books/${bookId}/reading-logs`),
-  create: (
-    bookId: string,
-    payload: {
-      date?: string
-      progress_page?: number | null
-      progress_percent?: number | null
-      duration_minutes?: number | null
-      note?: string | null
-    },
-  ) =>
+  create: (bookId: string, payload: ReadingLogPayload) =>
     apiRequest<ApiReadingLog>(`/books/${bookId}/reading-logs`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  update: (logId: string, payload: ReadingLogPayload) =>
+    apiRequest<ApiReadingLog>(`/reading-logs/${logId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  remove: (logId: string) =>
+    apiRequest<void>(`/reading-logs/${logId}`, { method: 'DELETE' }),
 }
 
 export type ApiReportMetrics = {
@@ -561,7 +599,11 @@ export const agentApi = {
 
 export const meApi = {
   get: () => apiRequest<User>('/me'),
-  update: (payload: { display_name?: string | null; locale?: 'en' | 'zh-CN' }) =>
+  update: (payload: {
+    display_name?: string | null
+    locale?: 'en' | 'zh-CN'
+    theme?: ThemePreference | null
+  }) =>
     apiRequest<User>('/me', {
       method: 'PATCH',
       body: JSON.stringify(payload),

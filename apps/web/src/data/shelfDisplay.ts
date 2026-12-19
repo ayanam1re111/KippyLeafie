@@ -1,6 +1,10 @@
 export type ShelfDisplayBook = {
   id?: string;
+  isbn?: string | null;
   totalPages?: number | null;
+  status?: 'want_to_read' | 'reading' | 'finished';
+  createdAt?: string;
+  updatedAt?: string;
   no: string;
   slug: string;
   title: string;

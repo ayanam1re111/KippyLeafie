@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 
 from app.api.v1.deps import CurrentUser, SessionDep
 from app.api.v1.schemas import (
@@ -11,11 +11,15 @@ from app.api.v1.schemas import (
     BookArchiveStats,
     BookCreate,
     BookListResponse,
+    BookLookupRequest,
+    BookLookupResponse,
     BookResponse,
     BookStatus,
     BookUpdate,
 )
+from app.api.v1.utils import like_pattern, reject_null_fields
 from app.db.models import Book, Connection, Fragment, ReadingLog
+from app.services.covers import lookup_book_metadata
 
 router = APIRouter(prefix="/books", tags=["books"])
 
@@ -56,8 +60,13 @@ def list_books(
 ) -> BookListResponse:
     filters = [Book.user_id == user.id]
     if q and q.strip():
-        pattern = f"%{q.strip()}%"
-        filters.append(or_(Book.title.ilike(pattern), Book.author.ilike(pattern)))
+        pattern = like_pattern(q.strip())
+        filters.append(
+            or_(
+                Book.title.ilike(pattern, escape="\\"),
+                Book.author.ilike(pattern, escape="\\"),
+            )
+        )
     if status_filter is not None:
         filters.append(Book.status == status_filter)
 
@@ -88,6 +97,25 @@ def create_book(payload: BookCreate, user: CurrentUser, db: SessionDep) -> Book:
     return book
 
 
+@router.post("/lookup", response_model=BookLookupResponse)
+def lookup_book(
+    payload: BookLookupRequest, user: CurrentUser
+) -> BookLookupResponse:
+    found = lookup_book_metadata(payload.title)
+    if not found:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "code": "BOOK_NOT_FOUND",
+                "message": "No book details found for this title",
+            },
+        )
+    return BookLookupResponse(
+        author=found.get("author"),
+        description=found.get("description"),
+    )
+
+
 @router.get("/{book_id}", response_model=BookResponse)
 def get_book(book_id: uuid.UUID, user: CurrentUser, db: SessionDep) -> Book:
     return _get_owned_book(db, user.id, book_id)
@@ -99,13 +127,19 @@ def update_book(
 ) -> Book:
     book = _get_owned_book(db, user.id, book_id)
     changes = payload.model_dump(exclude_unset=True)
+    reject_null_fields(changes, {"title", "status", "source"})
     for field, value in changes.items():
         setattr(book, field, value)
 
-    if changes.get("status") == "reading" and book.started_at is None:
-        book.started_at = datetime.now(UTC)
-    if changes.get("status") == "finished" and book.finished_at is None:
-        book.finished_at = datetime.now(UTC)
+    if "status" in changes:
+        now = datetime.now(UTC)
+        if book.status in ("reading", "finished") and book.started_at is None:
+            book.started_at = now
+        if book.status == "finished":
+            if book.finished_at is None:
+                book.finished_at = now
+        else:
+            book.finished_at = None
 
     db.commit()
     db.refresh(book)
@@ -115,6 +149,17 @@ def update_book(
 @router.delete("/{book_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_book(book_id: uuid.UUID, user: CurrentUser, db: SessionDep) -> None:
     book = _get_owned_book(db, user.id, book_id)
+    # Keep the user's fragments and reading history; only unlink the deleted book.
+    db.execute(
+        update(Fragment)
+        .where(Fragment.user_id == user.id, Fragment.book_id == book.id)
+        .values(book_id=None)
+    )
+    db.execute(
+        update(ReadingLog)
+        .where(ReadingLog.user_id == user.id, ReadingLog.book_id == book.id)
+        .values(book_id=None)
+    )
     db.delete(book)
     db.commit()
 
@@ -135,7 +180,6 @@ def book_archive(
             select(Fragment)
             .where(*fragment_filters)
             .order_by(Fragment.created_at.desc())
-            .limit(20)
         ).all()
     )
     fragment_count = db.scalar(
@@ -148,9 +192,15 @@ def book_archive(
     ) or 0
 
     book_fragment_ids = select(Fragment.id).where(*fragment_filters)
+    alive_fragment_ids = select(Fragment.id).where(
+        Fragment.user_id == user.id, Fragment.deleted_at.is_(None)
+    )
     connection_count = db.scalar(
         select(func.count(Connection.id)).where(
             Connection.user_id == user.id,
+            Connection.status == "confirmed",
+            Connection.from_fragment_id.in_(alive_fragment_ids),
+            Connection.to_fragment_id.in_(alive_fragment_ids),
             or_(
                 Connection.from_fragment_id.in_(book_fragment_ids),
                 Connection.to_fragment_id.in_(book_fragment_ids),

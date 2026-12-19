@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import MarginNav from '../components/MarginNav';
-import SpecularButton from '../components/SpecularButton/TypedSpecularButton';
 import { RackCarousel } from '../components/RackCarousel';
 import { FragmentDetail } from '../components/FragmentDetail';
 import { previewFragments, type FragmentRecord } from '../data/fragments';
@@ -11,13 +10,25 @@ import { useAuth } from '../lib/auth';
 import { toCaptureRecord } from '../lib/fragments';
 import { useI18n } from '../lib/i18n';
 import { useLibraryBooks } from '../lib/library';
+import { useTheme } from '../lib/theme';
 import '../styles/home.css';
 
 const HIDE_DAYS = 30;
 
+function shuffle<T>(items: T[]): T[] {
+  const next = [...items];
+  for (let i = next.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [next[i], next[j]] = [next[j], next[i]];
+  }
+  return next;
+}
+
 export default function Home() {
+  const navigate = useNavigate();
   const { status } = useAuth();
   const { t } = useI18n();
+  const { palette } = useTheme();
   const { books } = useLibraryBooks();
 
   const [batch, setBatch] = useState<ApiHomeBatch | null>(null);
@@ -32,13 +43,13 @@ export default function Home() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showDetail, setShowDetail] = useState(false);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
-  const [threadId, setThreadId] = useState<string | null>(null);
-  const [threadRelated, setThreadRelated] = useState<string[]>([]);
+  const [snoozedIds, setSnoozedIds] = useState<string[]>([]);
   const [statusMessage, setStatusMessage] = useState('');
 
   useEffect(() => {
     if (status !== 'authenticated') {
       setBatch(null);
+      setSnoozedIds([]);
       setLoading(status === 'loading');
       setLoadError(null);
       return;
@@ -46,16 +57,20 @@ export default function Home() {
     let active = true;
     setLoading(true);
     setLoadError(null);
-    homeApi
-      .current()
-      .then((response) => {
+    Promise.all([
+      homeApi.current(),
+      homeApi.snoozed().catch(() => []),
+    ])
+      .then(([response, snoozed]) => {
         if (!active) return;
         setBatch(response);
+        setSnoozedIds(snoozed.map((fragment) => fragment.id));
         setLoading(false);
       })
       .catch((err: unknown) => {
         if (!active) return;
         setBatch(null);
+        setSnoozedIds([]);
         setLoadError(err instanceof Error ? err.message : t('home.status_load_error'));
         setLoading(false);
       });
@@ -90,21 +105,12 @@ export default function Home() {
     return previewList;
   }, [status, batch, bookById, previewList, t]);
 
-  const visibleFragments = useMemo(() => {
-    const base = records.filter((fragment) => !hiddenIds.includes(fragment.id));
-    if (!threadId) return base;
-    const focused = base.filter((fragment) => fragment.id === threadId);
-    const related = base.filter(
-      (fragment) => fragment.id !== threadId && threadRelated.includes(fragment.id),
-    );
-    const rest = base.filter(
-      (fragment) => fragment.id !== threadId && !threadRelated.includes(fragment.id),
-    );
-    return [...focused, ...related, ...rest];
-  }, [records, hiddenIds, threadId, threadRelated]);
+  const visibleFragments = useMemo(
+    () => records.filter((fragment) => !hiddenIds.includes(fragment.id)),
+    [records, hiddenIds],
+  );
 
   const selectedFragment = records.find((fragment) => fragment.id === selectedId) ?? null;
-  const activeThread = records.find((fragment) => fragment.id === threadId) ?? null;
   const isPinned = selectedFragment
     ? status === 'authenticated'
       ? Boolean(batch?.fragments.find((fragment) => fragment.id === selectedFragment.id)?.is_pinned)
@@ -114,8 +120,6 @@ export default function Home() {
   const displayBatchNo = status === 'authenticated' ? batch?.batch_no ?? 1 : batchNo;
 
   const printBatch = useCallback(async () => {
-    setThreadId(null);
-    setThreadRelated([]);
     if (status === 'authenticated') {
       setLoading(true);
       try {
@@ -132,8 +136,7 @@ export default function Home() {
     setPreviewList((current) => {
       const pinned = current.filter((fragment) => localPinnedIds.includes(fragment.id));
       const loose = current.filter((fragment) => !localPinnedIds.includes(fragment.id));
-      const next = [...loose].sort(() => Math.random() - 0.5);
-      return [...pinned, ...next];
+      return [...pinned, ...shuffle(loose)];
     });
     setBatchNo((n) => n + 1);
     setStatusMessage(t('home.status_rearranged'));
@@ -184,8 +187,6 @@ export default function Home() {
       setHiddenIds((current) => (current.includes(id) ? current : [...current, id]));
       setSelectedId(null);
       setShowDetail(false);
-      setThreadId(null);
-      setThreadRelated([]);
       setStatusMessage(t('home.status_hidden'));
       if (status === 'authenticated') {
         fragmentsApi.snooze(id, HIDE_DAYS).catch(() => {
@@ -197,50 +198,46 @@ export default function Home() {
   );
 
   const restoreHidden = useCallback(() => {
-    const toRestore = [...hiddenIds];
+    const ids = new Set([...hiddenIds, ...snoozedIds]);
     setHiddenIds([]);
+    setSnoozedIds([]);
     setStatusMessage(t('home.status_restored'));
-    if (status === 'authenticated') {
-      for (const id of toRestore) {
-        fragmentsApi.unsnooze(id).catch(() => {
-          // If unsnooze fails the fragment stays snoozed on the server; next batch reflects that.
-        });
-      }
+    if (status === 'authenticated' && ids.size > 0) {
+      Promise.allSettled([...ids].map((id) => fragmentsApi.unsnooze(id))).then(async () => {
+        try {
+          const next = await homeApi.next();
+          setBatch(next);
+        } catch {
+          setVersion((v) => v + 1);
+        }
+      });
     }
-  }, [hiddenIds, status, t]);
+  }, [hiddenIds, snoozedIds, status, t]);
 
-  const followThread = useCallback(
+  const deleteFragment = useCallback(
     async (id: string) => {
-      setThreadId(id);
+      if (status === 'authenticated') {
+        await fragmentsApi.remove(id);
+        setBatch((current) =>
+          current
+            ? {
+                ...current,
+                fragment_ids: current.fragment_ids.filter((fragmentId) => fragmentId !== id),
+                fragments: current.fragments.filter((fragment) => fragment.id !== id),
+              }
+            : current,
+        );
+      } else {
+        setPreviewList((current) => current.filter((fragment) => fragment.id !== id));
+      }
       setSelectedId(null);
       setShowDetail(false);
-      setStatusMessage(t('home.status_thread'));
-      if (status === 'authenticated') {
-        try {
-          const connections = await fragmentsApi.connections(id, 'all');
-          const related = connections
-            .filter((connection) => connection.status !== 'dismissed')
-            .map((connection) => connection.other_fragment.id);
-          setThreadRelated(Array.from(new Set(related)));
-        } catch {
-          setThreadRelated([]);
-        }
-        return;
-      }
-      const source = previewFragments.find((fragment) => fragment.id === id);
-      setThreadRelated(source?.relatedIds ?? []);
+      setStatusMessage(t('home.status_deleted'));
     },
     [status, t],
   );
 
-  const clearThread = useCallback(() => {
-    setThreadId(null);
-    setThreadRelated([]);
-  }, []);
-
   const openFragment = useCallback((id: string) => {
-    setThreadId(null);
-    setThreadRelated([]);
     setSelectedId(id);
     setShowDetail(true);
   }, []);
@@ -250,6 +247,10 @@ export default function Home() {
     setSelectedId(null);
   }, []);
 
+  const hiddenCount = useMemo(
+    () => new Set([...hiddenIds, ...snoozedIds]).size,
+    [hiddenIds, snoozedIds],
+  );
   const showEmpty = !loading && !loadError && visibleFragments.length === 0;
 
   return (
@@ -263,61 +264,42 @@ export default function Home() {
           <h1 id="home-title" className="hero-title-text">
             {t('home.hero1')}<br />{t('home.hero2')}
           </h1>
-          <SpecularButton
-            className="spec-print-batch"
-            size="sm"
-            radius={2}
-            tint="#111111"
-            tintOpacity={0.025}
-            textColor="#111111"
-            lineColor="#111111"
-            baseColor="#F2F2F2"
-            intensity={1.15}
-            idleIntensity={0.16}
-            shineSize={7}
-            shineFade={28}
-            thickness={1.1}
-            glow={0.55}
-            speed={0.55}
+          <button
+            type="button"
+            className="hero-shuffle"
             onClick={printBatch}
+            disabled={loading}
+            aria-label={t('home.reshuffle')}
           >
-            {t('home.print_batch', { n: String(displayBatchNo).padStart(2, '0') })}
-          </SpecularButton>
+            {t('home.reshuffle')}
+            <span className="hero-shuffle-no">N°{String(displayBatchNo).padStart(2, '0')}</span>
+          </button>
         </section>
 
         <section
-          className={`drift-field ${activeThread ? 'has-thread' : ''}`}
+          className="drift-field"
           aria-label={t('home.field_aria')}
+          aria-describedby="rack-hint"
         >
           <RackCarousel
             fragments={visibleFragments}
             selectedId={selectedId}
+            palette={palette}
             onSelect={(f) => openFragment(f.id)}
+            fallback={
+              <div className="rack-fallback" role="status">
+                {t('home.webgl_fallback')}
+              </div>
+            }
           />
-          {showDetail && selectedFragment && (
-            <button
-              className="field-back"
-              onClick={() => {
-                setShowDetail(false);
-              }}
-            >
-              {t('home.back')}
-            </button>
-          )}
-          {activeThread && (
-            <div className="thread-banner" role="status">
-              <span><i /> {t('home.thread_active')}</span>
-              <strong>
-                {(activeThread.tags.length > 0
-                  ? activeThread.tags.slice(0, 2).join(' / ')
-                  : t('detail.related_count', { n: threadRelated.length })
-                ).toUpperCase()}
-              </strong>
-              <button onClick={clearThread}>
-                {t('home.clear_thread')} <span>×</span>
+          <p id="rack-hint" className="sr-only">{t('home.rack_hint')}</p>
+          <div className="scene-accessible-list" role="group" aria-label={t('home.accessible_list')}>
+            {visibleFragments.map((fragment) => (
+              <button key={fragment.id} type="button" onClick={() => openFragment(fragment.id)}>
+                {fragment.book} — {fragment.body}
               </button>
-            </div>
-          )}
+            ))}
+          </div>
           {loading && (
             <div className="empty-field">
               <p className="hero-eyebrow">{t('home.loading')}</p>
@@ -335,8 +317,8 @@ export default function Home() {
           {showEmpty && (
             <div className="empty-field">
               <p className="hero-eyebrow">{t('home.quiet_kicker')}</p>
-              <h2>{records.length === 0 ? t('home.empty_title') : t('home.quiet_title')}</h2>
-              {records.length === 0 ? (
+              <h2>{records.length === 0 && hiddenCount === 0 ? t('home.empty_title') : t('home.quiet_title')}</h2>
+              {records.length === 0 && hiddenCount === 0 ? (
                 <Link className="quiet-action" to="/capture">{t('home.capture_cta')}</Link>
               ) : (
                 <button className="quiet-action" onClick={restoreHidden}>
@@ -347,10 +329,10 @@ export default function Home() {
           )}
         </section>
 
-        {hiddenIds.length > 0 && (
+        {hiddenCount > 0 && (
           <div className="field-controls">
             <button className="quiet-action restore-action" onClick={restoreHidden}>
-              {t('home.restore_count', { n: hiddenIds.length })}
+              {t('home.restore_count', { n: hiddenCount })}
             </button>
           </div>
         )}
@@ -370,8 +352,12 @@ export default function Home() {
           pinned={isPinned}
           onClose={closeFragment}
           onTogglePin={togglePin}
-          onFollowThread={followThread}
           onHide={hideFragment}
+          onDelete={deleteFragment}
+          onFollow={(id) => {
+            closeFragment();
+            navigate(`/circulation?focus=${encodeURIComponent(id)}`);
+          }}
         />
       )}
 

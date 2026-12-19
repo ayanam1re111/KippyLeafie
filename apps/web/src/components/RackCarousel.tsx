@@ -1,12 +1,13 @@
 // MARGIN · 3D Archive Rail —— 严格复刻「干洗旋转衣架」动效
 // 椭圆双轨 + 黑色连接件 + 立柱 + 金属挂钩/三角衣架 + 竖版吊牌
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { FragmentRecord } from '../data/fragments';
+import type { Palette } from '../lib/color';
 import { PALETTE } from '../three/palette';
-import { makeTagMaterials, TAG_H, TAG_W } from '../three/cardTexture';
+import { disposeTagMaterials, makeTagMaterials, TAG_H, TAG_W } from '../three/cardTexture';
 
 /* ---------------- 几何常量 ---------------- */
 const SLOTS = 8;
@@ -23,12 +24,14 @@ const HOOK_R = 0.16;         // 挂钩半径
 type RackCarouselProps = {
   fragments: FragmentRecord[];
   selectedId: string | null;
+  palette: Palette;
   onSelect: (fragment: FragmentRecord) => void;
+  fallback?: ReactNode;
 };
 
 /* ---------------- 材质 ---------------- */
 function useMetalMaterials() {
-  return useMemo(() => {
+  const materials = useMemo(() => {
     const chrome = new THREE.MeshStandardMaterial({
       color: PALETTE.metal, metalness: 1, roughness: 0.16, envMapIntensity: 1.5,
     });
@@ -40,6 +43,17 @@ function useMetalMaterials() {
     });
     return { chrome, rail, black };
   }, []);
+
+  useEffect(
+    () => () => {
+      materials.chrome.dispose();
+      materials.rail.dispose();
+      materials.black.dispose();
+    },
+    [materials],
+  );
+
+  return materials;
 }
 
 /* ---------------- 椭圆轨道 ---------------- */
@@ -140,11 +154,13 @@ type SlotProps = {
   slotIndex: number;
   fragment: FragmentRecord | null;
   materials: ReturnType<typeof useMetalMaterials>;
+  palette: Palette;
   focused: boolean;
+  dragGuard: MutableRefObject<{ movedAt: number }>;
   onSelect?: (fragment: FragmentRecord) => void;
 };
 
-function Slot({ angle, slotIndex, fragment, materials, focused, onSelect }: SlotProps) {
+function Slot({ angle, slotIndex, fragment, materials, palette, focused, dragGuard, onSelect }: SlotProps) {
   const swayRef = useRef<THREE.Group>(null);
   const st = useRef({ swayX: 0, swayZ: 0, focusScale: 1 });
   const focusPos = useMemo(() => new THREE.Vector3(), []);
@@ -153,8 +169,15 @@ function Slot({ angle, slotIndex, fragment, materials, focused, onSelect }: Slot
   const z = Math.cos(angle) * ELLIPSE_B;
 
   const tagMaterials = useMemo(
-    () => (fragment ? makeTagMaterials(fragment, slotIndex) : null),
-    [fragment, slotIndex],
+    () => (fragment ? makeTagMaterials(fragment, slotIndex, palette) : null),
+    [fragment, slotIndex, palette],
+  );
+
+  useEffect(
+    () => () => {
+      disposeTagMaterials(tagMaterials);
+    },
+    [tagMaterials],
   );
 
   useFrame(({ clock }) => {
@@ -190,6 +213,8 @@ function Slot({ angle, slotIndex, fragment, materials, focused, onSelect }: Slot
             position={[0, -1.16 - TAG_H / 2 + 0.06, 0]}
             onClick={(e) => {
               e.stopPropagation();
+              // Ignore the click that ends a drag gesture.
+              if (performance.now() - dragGuard.current.movedAt < 280) return;
               onSelect?.(fragment);
             }}
           >
@@ -204,10 +229,39 @@ function Slot({ angle, slotIndex, fragment, materials, focused, onSelect }: Slot
 }
 
 /* ---------------- 旋转总成 ---------------- */
-function RackRig({ fragments, selectedId, onSelect }: RackCarouselProps) {
+function RackRig({ fragments, selectedId, palette, onSelect }: RackCarouselProps) {
   const materials = useMetalMaterials();
   const rigRef = useRef<THREE.Group>(null);
-  const spin = useRef({ angle: 0, vel: AUTO_SPEED, pressed: false, dragging: false, lastX: 0, downX: 0, moved: false });
+  const dragGuard = useRef({ movedAt: 0 });
+  const spin = useRef({
+    angle: 0, vel: AUTO_SPEED, pressed: false, dragging: false,
+    lastX: 0, downX: 0, pointerId: -1,
+  });
+  const reducedMotion = useMemo(() => {
+    try {
+      return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  useEffect(() => {
+    const endDrag = () => {
+      const s = spin.current;
+      if (s.dragging) dragGuard.current.movedAt = performance.now();
+      s.pressed = false;
+      s.dragging = false;
+      s.pointerId = -1;
+    };
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+    window.addEventListener('blur', endDrag);
+    return () => {
+      window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', endDrag);
+      window.removeEventListener('blur', endDrag);
+    };
+  }, []);
 
   const railCurves = useMemo(
     () => ({ upper: makeEllipseCurve(RAIL_Y), lower: makeEllipseCurve(RAIL_Y - RAIL_DROP) }),
@@ -218,8 +272,9 @@ function RackRig({ fragments, selectedId, onSelect }: RackCarouselProps) {
     const rig = rigRef.current;
     if (!rig) return;
     const s = spin.current;
+    const targetSpeed = reducedMotion ? 0 : AUTO_SPEED;
     if (!s.dragging) {
-      s.vel = THREE.MathUtils.lerp(s.vel, AUTO_SPEED, 0.012);
+      s.vel = THREE.MathUtils.lerp(s.vel, targetSpeed, 0.012);
     }
     s.angle += s.vel * delta;
     rig.rotation.y = s.angle;
@@ -236,9 +291,9 @@ function RackRig({ fragments, selectedId, onSelect }: RackCarouselProps) {
         // 导致吊牌的 onClick 永远收不到。确认是拖拽后再捕获。
         const s = spin.current;
         s.pressed = true;
-        s.moved = false;
         s.lastX = e.clientX;
         s.downX = e.clientX;
+        s.pointerId = e.pointerId;
       }}
       onPointerMove={(e) => {
         const s = spin.current;
@@ -246,19 +301,30 @@ function RackRig({ fragments, selectedId, onSelect }: RackCarouselProps) {
         if (!s.dragging) {
           if (Math.abs(e.clientX - s.downX) < 6) return;
           s.dragging = true;
-          s.moved = true;
           s.lastX = e.clientX;
           (e.target as Element).setPointerCapture?.(e.pointerId);
+          dragGuard.current.movedAt = performance.now();
           return;
         }
-        s.moved = true;
+        dragGuard.current.movedAt = performance.now();
         const dx = e.clientX - s.lastX;
         s.lastX = e.clientX;
         s.angle += dx * 0.0042;
         s.vel = THREE.MathUtils.clamp(dx * 0.11, -2.4, 2.4);
       }}
-      onPointerUp={() => { spin.current.pressed = false; spin.current.dragging = false; }}
-      onPointerCancel={() => { spin.current.pressed = false; spin.current.dragging = false; }}
+      onPointerUp={(e) => {
+        if (spin.current.pointerId !== e.pointerId) return;
+        if (spin.current.dragging) dragGuard.current.movedAt = performance.now();
+        spin.current.pressed = false;
+        spin.current.dragging = false;
+        spin.current.pointerId = -1;
+      }}
+      onPointerCancel={(e) => {
+        if (spin.current.pointerId !== e.pointerId) return;
+        spin.current.pressed = false;
+        spin.current.dragging = false;
+        spin.current.pointerId = -1;
+      }}
     >
       {/* 双轨 */}
       <mesh material={materials.rail} castShadow>
@@ -277,7 +343,9 @@ function RackRig({ fragments, selectedId, onSelect }: RackCarouselProps) {
           slotIndex={i}
           fragment={frags[i] ?? null}
           materials={materials}
+          palette={palette}
           focused={!!frags[i] && frags[i].id === selectedId}
+          dragGuard={dragGuard}
           onSelect={onSelect}
         />
       ))}
@@ -287,40 +355,25 @@ function RackRig({ fragments, selectedId, onSelect }: RackCarouselProps) {
 
 /* ---------------- 场景 ---------------- */
 function RackScene(props: RackCarouselProps) {
-  const { gl, scene, camera } = useThree();
+  const { gl, scene } = useThree();
 
-  // —— 调参接口：postMessage 实时改相机/标题 ——
   useEffect(() => {
-    const apply = (d: any) => {
-      if (d.cam) camera.position.set(d.cam[0], d.cam[1], d.cam[2]);
-      if (d.fov) { (camera as THREE.PerspectiveCamera).fov = d.fov; camera.updateProjectionMatrix(); }
-      if (d.roll !== undefined) camera.rotation.z = d.roll;
-      if (d.titleScale) document.documentElement.style.setProperty('--hero-title-scale', String(d.titleScale));
-      if (d.titleX !== undefined) document.documentElement.style.setProperty('--hero-title-x', d.titleX + '%');
-      if (d.shuffleX !== undefined) document.documentElement.style.setProperty('--shuffle-x', d.shuffleX + '%');
-      if (d.shuffleY !== undefined) document.documentElement.style.setProperty('--shuffle-y', d.shuffleY + '%');
-      if (d.shuffleScale !== undefined) document.documentElement.style.setProperty('--shuffle-scale', String(d.shuffleScale));
-      if (d.marginX !== undefined) document.documentElement.style.setProperty('--margin-x', d.marginX + '%');
-      if (d.marginY !== undefined) document.documentElement.style.setProperty('--margin-y', d.marginY + '%');
-      if (d.marginScale !== undefined) document.documentElement.style.setProperty('--margin-scale', String(d.marginScale));
-      if (d.titleY !== undefined) document.documentElement.style.setProperty('--hero-title-y', d.titleY + '%');
-    };
-    const onMsg = (e: MessageEvent) => { if (e.data && e.data.type === 'margin-tune') apply(e.data); };
-    window.addEventListener('message', onMsg);
-    const q = new URLSearchParams(location.search);
-    const init: any = { type: 'margin-tune' };
-    if (q.get('cam')) init.cam = q.get('cam')!.split(',').map(Number);
-    if (q.get('fov')) init.fov = Number(q.get('fov'));
-    if (q.get('roll')) init.roll = Number(q.get('roll'));
-    if (q.get('titleScale')) init.titleScale = Number(q.get('titleScale'));
-    if (Object.keys(init).length > 1) apply(init);
-    return () => window.removeEventListener('message', onMsg);
-  }, [camera]);
-
-  useMemo(() => {
     const pmrem = new THREE.PMREMGenerator(gl);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.06).texture;
-    return () => pmrem.dispose();
+    const envScene = new RoomEnvironment();
+    const envTexture = pmrem.fromScene(envScene, 0.06).texture;
+    scene.environment = envTexture;
+    return () => {
+      scene.environment = null;
+      envTexture.dispose();
+      pmrem.dispose();
+      envScene.traverse((object) => {
+        const mesh = object as THREE.Mesh;
+        mesh.geometry?.dispose?.();
+        const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
+        if (Array.isArray(material)) material.forEach((item) => item.dispose?.());
+        else material?.dispose?.();
+      });
+    };
   }, [gl, scene]);
 
   return (
@@ -364,9 +417,11 @@ export function RackCarousel(props: RackCarouselProps) {
   return (
     <Canvas
       shadows
+      className="rack-canvas"
       dpr={[1, 1.8]}
       camera={{ position: [-0.9, 1.2, 17.1], fov: 36, rotation: [0, 0, -0.2862] }}
-      gl={{ antialias: true }}
+      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      fallback={props.fallback}
       style={{ background: PALETTE.bg, touchAction: 'pan-y' }}
     >
       <RackScene {...props} />

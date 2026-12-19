@@ -23,13 +23,23 @@ def _fragment_order(fragments: list[Fragment]) -> list[Fragment]:
 def _graph(
     user_id: uuid.UUID, db: SessionDep
 ) -> tuple[list[Connection], dict[uuid.UUID, set[uuid.UUID]]]:
-    connections = list(
+    alive_ids = set(
         db.scalars(
+            select(Fragment.id).where(
+                Fragment.user_id == user_id, Fragment.deleted_at.is_(None)
+            )
+        ).all()
+    )
+    connections = [
+        connection
+        for connection in db.scalars(
             select(Connection).where(
                 Connection.user_id == user_id, Connection.status == "confirmed"
             )
         ).all()
-    )
+        if connection.from_fragment_id in alive_ids
+        and connection.to_fragment_id in alive_ids
+    ]
     adjacency: dict[uuid.UUID, set[uuid.UUID]] = {}
     for connection in connections:
         adjacency.setdefault(connection.from_fragment_id, set()).add(
@@ -78,15 +88,18 @@ def deck(
         focus_fragment_id = root.id
         ids = _thread_ids(root.id, adjacency)
         filters.append(Fragment.id.in_(ids))
+        effective_scope = "thread"
     elif focus is not None:
         root = get_owned_fragment(db, user.id, focus)
         focus_neighbors = set(adjacency.get(root.id, set()))
         ids = focus_neighbors | {root.id}
         filters.append(Fragment.id.in_(ids))
+        effective_scope = "focus"
     elif scope == "book":
+        effective_scope = "book"
         if book_id is None:
             return DeckResponse(
-                scope=scope,
+                scope=effective_scope,
                 sort=sort,
                 focus_fragment_id=None,
                 fragments=[],
@@ -94,6 +107,8 @@ def deck(
             )
         book = get_owned_book(db, user.id, book_id)
         filters.append(Fragment.book_id == book.id)
+    else:
+        effective_scope = "all"
 
     fragments = _fragment_order(list(db.scalars(select(Fragment).where(*filters)).all()))
     if focus_fragment_id is not None:
@@ -106,12 +121,11 @@ def deck(
         else:
             fragments = focused + others
     elif sort == "connected":
-        first_id = None
-        for connection in connections:
-            if connection.from_fragment_id in {f.id for f in fragments}:
-                first_id = connection.from_fragment_id
-                break
-        if first_id is not None:
+        anchor = next(
+            (fragment for fragment in fragments if adjacency.get(fragment.id)), None
+        )
+        if anchor is not None:
+            first_id = anchor.id
             neighbors = adjacency.get(first_id, set())
             head = [fragment for fragment in fragments if fragment.id == first_id]
             near = [
@@ -134,7 +148,7 @@ def deck(
         if connection.from_fragment_id in included and connection.to_fragment_id in included
     ]
     return DeckResponse(
-        scope=scope,
+        scope=effective_scope,
         sort=sort,
         focus_fragment_id=focus_fragment_id,
         fragments=fragments,

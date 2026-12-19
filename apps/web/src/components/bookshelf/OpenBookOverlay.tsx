@@ -1,9 +1,23 @@
-import { useEffect, useState, type CSSProperties } from 'react';
-import { booksApi } from '../../lib/api';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { booksApi, type FragmentSummary } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
-import { toFragmentRecord } from '../../lib/library';
+import { useDialog } from '../../lib/useDialog';
 import type { ShelfDisplayBook } from '../../data/shelfDisplay';
-import type { FragmentRecord } from '../../data/fragments';
+
+const KIND_KEYS: Record<string, string> = {
+  highlight: 'kind.highlight',
+  note: 'kind.note',
+  reflection: 'kind.reflection',
+  thought: 'kind.thought',
+};
+
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+function formatDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${String(date.getDate()).padStart(2, '0')} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+}
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } {
   const value = parseInt(hex.replace('#', ''), 16);
@@ -23,46 +37,68 @@ export default function OpenBookOverlay({
   totalBooks,
   onClose,
   onOpenCapture,
+  onDeleted,
 }: {
   book: ShelfDisplayBook;
   totalBooks: number;
   onClose: () => void;
   onOpenCapture: (fragmentId: string) => void;
+  onDeleted: () => void;
 }) {
   const { t } = useI18n();
+  const dialogRef = useDialog<HTMLDivElement>(onClose);
+  const openTimer = useRef<number | null>(null);
   const [coverColor, setCoverColor] = useState('#A99BB8');
   const [activeThoughtId, setActiveThoughtId] = useState<string | null>(null);
-  const [fragments, setFragments] = useState<FragmentRecord[]>([]);
+  const [fragments, setFragments] = useState<FragmentSummary[]>([]);
+  const [fragmentsLoading, setFragmentsLoading] = useState(false);
+  const [fragmentsError, setFragmentsError] = useState(false);
+  const [fragmentsVersion, setFragmentsVersion] = useState(0);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+
+  useEffect(
+    () => () => {
+      if (openTimer.current !== null) window.clearTimeout(openTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!book.id) {
       setFragments([]);
+      setFragmentsLoading(false);
+      setFragmentsError(false);
       return;
     }
     let active = true;
+    setFragmentsLoading(true);
+    setFragmentsError(false);
     booksApi
       .archive(book.id)
       .then((response) => {
         if (!active) return;
-        const mapped = [...response.fragments]
-          .reverse()
-          .slice(0, 5)
-          .map((fragment) => toFragmentRecord(fragment, book));
-        setFragments(mapped);
+        setFragments([...response.fragments].reverse());
+        setFragmentsLoading(false);
       })
       .catch(() => {
-        if (active) setFragments([]);
+        if (!active) return;
+        setFragments([]);
+        setFragmentsError(true);
+        setFragmentsLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [book]);
+  }, [book, fragmentsVersion]);
 
   useEffect(() => {
     const image = new Image();
     image.crossOrigin = 'anonymous';
     image.src = book.cover;
     image.onload = () => {
+      try {
       const canvas = document.createElement('canvas');
       canvas.width = 72;
       canvas.height = 72;
@@ -93,16 +129,35 @@ export default function OpenBookOverlay({
         const channel = (value: number) => Math.round(value / count).toString(16).padStart(2, '0');
         setCoverColor(`#${channel(r)}${channel(g)}${channel(b)}`);
       }
+      } catch {
+        // 数据 URI / 跨源画布不可读时保留默认配色
+      }
     };
   }, [book.cover]);
 
-  const openThought = (fragment: FragmentRecord) => {
+  const openThought = (fragment: FragmentSummary) => {
     setActiveThoughtId(fragment.id);
-    window.setTimeout(() => onOpenCapture(fragment.id), 220);
+    if (openTimer.current !== null) window.clearTimeout(openTimer.current);
+    openTimer.current = window.setTimeout(() => onOpenCapture(fragment.id), 220);
+  };
+
+  const deleteBook = async () => {
+    if (!book.id) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await booksApi.remove(book.id);
+      onDeleted();
+    } catch {
+      setDeleteError(t('book.delete_error'));
+      setDeleting(false);
+    }
   };
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="ob-overlay"
       role="dialog"
       aria-modal="true"
@@ -129,12 +184,8 @@ export default function OpenBookOverlay({
 
           <div className="ob-meta-plate" aria-label={t('openbook.meta_aria')}>
             <div>
-              <span>{t('openbook.reading_dates')}</span>
+              <span>{t('openbook.added_dates')}</span>
               <b>{book.date.toUpperCase()}</b>
-            </div>
-            <div>
-              <span>{t('openbook.pages')}</span>
-              <b>{book.totalPages ?? '—'}</b>
             </div>
             <div>
               <span>{t('openbook.fragments')}</span>
@@ -144,7 +195,6 @@ export default function OpenBookOverlay({
 
           <figure className="ob-cover-plate">
             <img src={book.cover} alt={t('openbook.cover_alt', { title: book.title })} />
-            <figcaption>{t('openbook.cover_plate', { no: book.no })}</figcaption>
           </figure>
 
           <div className="ob-description">
@@ -153,8 +203,33 @@ export default function OpenBookOverlay({
 
           <footer className="ob-page-foot">
             <span>{book.title.toUpperCase()}</span>
-            <span>{book.no} / {String(totalBooks).padStart(3, '0')}</span>
+            <span className="ob-page-foot-right">
+              {book.id && (confirmDelete ? (
+                <span className="ob-delete-confirm">
+                  <em>{t('book.delete_confirm')}</em>
+                  <button type="button" className="ob-delete-yes" onClick={deleteBook} disabled={deleting}>
+                    {deleting ? t('book.deleting') : t('book.delete_yes')}
+                  </button>
+                  <button type="button" className="ob-delete-cancel" onClick={() => setConfirmDelete(false)} disabled={deleting}>
+                    {t('book.delete_cancel')}
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="ob-delete"
+                  onClick={() => {
+                    setConfirmDelete(true);
+                    setDeleteError('');
+                  }}
+                >
+                  {t('book.delete')}
+                </button>
+              ))}
+              <span>{book.no} / {String(totalBooks).padStart(3, '0')}</span>
+            </span>
           </footer>
+          {deleteError && <p className="ob-delete-error" role="alert">{deleteError}</p>}
         </section>
 
         <div className="ob-gutter" aria-hidden="true" />
@@ -167,27 +242,64 @@ export default function OpenBookOverlay({
           </header>
 
           <div className="ob-thoughts">
-            {fragments.length === 0 ? (
+            {fragmentsLoading ? (
+              <div className="ob-empty">
+                <span>{t('openbook.loading')}</span>
+              </div>
+            ) : fragmentsError ? (
+              <div className="ob-empty" role="alert">
+                <span>{t('openbook.error')}</span>
+                <button
+                  type="button"
+                  className="quiet-action"
+                  onClick={() => setFragmentsVersion((v) => v + 1)}
+                >
+                  {t('common.retry')}
+                </button>
+              </div>
+            ) : fragments.length === 0 ? (
               <div className="ob-empty">
                 <span>{t('openbook.no_fragments')}</span>
                 <p>{t('openbook.empty_msg')}</p>
               </div>
-            ) : fragments.map((fragment, index) => (
-              <button
-                key={fragment.id}
-                type="button"
-                className={`ob-thought ${activeThoughtId === fragment.id ? 'is-active' : ''}`}
-                onClick={() => openThought(fragment)}
-              >
-                <span className="ob-thought-no">{String(index + 1).padStart(2, '0')}</span>
-                <span className="ob-thought-main">
-                  <small>{fragment.locator || fragment.date}</small>
-                  <strong>{fragment.type.toUpperCase()}</strong>
-                  <p>{fragment.body}</p>
-                </span>
-                <span className="ob-thought-open">{t('openbook.open')}</span>
-              </button>
-            ))}
+            ) : fragments.map((fragment, index) => {
+              const excerpt = fragment.excerpt_text?.trim();
+              const thought = fragment.content_text?.trim();
+              const kindKey = KIND_KEYS[fragment.kind];
+              const kind = kindKey ? t(kindKey) : fragment.kind;
+              return (
+                <button
+                  key={fragment.id}
+                  type="button"
+                  className={`ob-thought ${activeThoughtId === fragment.id ? 'is-active' : ''}`}
+                  onClick={() => openThought(fragment)}
+                >
+                  <span className="ob-thought-no">{String(index + 1).padStart(2, '0')}</span>
+                  <span className="ob-thought-main">
+                    <small>
+                      {fragment.page ? `P. ${String(fragment.page).padStart(3, '0')}` : formatDate(fragment.created_at)}
+                      {kind ? ` · ${kind}` : ''}
+                    </small>
+                    {excerpt && (
+                      <>
+                        <span className="ob-thought-tag">{t('openbook.excerpt')}</span>
+                        <p className="ob-thought-excerpt">“{excerpt}”</p>
+                      </>
+                    )}
+                    {thought && (
+                      <>
+                        <span className="ob-thought-tag">{t('openbook.thought')}</span>
+                        <p className="ob-thought-body">{thought}</p>
+                      </>
+                    )}
+                    {!excerpt && !thought && fragment.title && (
+                      <p className="ob-thought-body">{fragment.title}</p>
+                    )}
+                  </span>
+                  <span className="ob-thought-open">{t('openbook.open')}</span>
+                </button>
+              );
+            })}
           </div>
 
           <footer className="ob-page-foot ob-right-foot">

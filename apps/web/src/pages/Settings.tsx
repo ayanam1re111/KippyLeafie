@@ -1,21 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import MarginNav from '../components/MarginNav';
 import { meApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useI18n } from '../lib/i18n';
+import { THEME_PRESETS, useTheme } from '../lib/theme';
+import type { ThemeColors } from '../lib/color';
 import '../styles/tool-pages.css';
 
 export default function Settings() {
   const { status, user, updateUser, logout } = useAuth();
   const { t, locale, setLocale } = useI18n();
+  const { preset, colors, setPreset, setColors } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [displayName, setDisplayName] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   useEffect(() => {
     document.title = `${t('settings.title')} — MARGIN / SETTINGS`;
@@ -24,6 +29,14 @@ export default function Settings() {
   useEffect(() => {
     if (user) setDisplayName(user.display_name ?? '');
   }, [user]);
+
+  useEffect(() => {
+    if (status !== 'authenticated' || location.hash !== '#export') return;
+    const timer = window.setTimeout(() => {
+      document.getElementById('export')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [status, location.hash]);
 
   const saveProfile = useCallback(async () => {
     if (saving) return;
@@ -44,7 +57,7 @@ export default function Settings() {
   const exportArchive = useCallback(async () => {
     if (exporting) return;
     setExporting(true);
-    setError(null);
+    setExportError(null);
     try {
       const data = await meApi.exportArchive();
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -56,9 +69,9 @@ export default function Settings() {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('settings.error'));
+      setExportError(err instanceof Error ? err.message : t('settings.error'));
     } finally {
       setExporting(false);
     }
@@ -79,7 +92,9 @@ export default function Settings() {
           <p className="tool-sub">{t('settings.subtitle')}</p>
         </header>
 
-        {status !== 'authenticated' ? (
+        {status === 'loading' ? (
+          <p className="tool-note">{t('common.loading')}</p>
+        ) : status !== 'authenticated' ? (
           <div className="tool-empty">
             <span>{t('settings.signin_kicker')}</span>
             <p>{t('settings.signin_msg')}</p>
@@ -113,6 +128,7 @@ export default function Settings() {
                   <button
                     type="button"
                     className={locale === 'en' ? 'is-active' : ''}
+                    aria-pressed={locale === 'en'}
                     onClick={() => setLocale('en')}
                   >
                     {t('settings.english')}
@@ -120,6 +136,7 @@ export default function Settings() {
                   <button
                     type="button"
                     className={locale === 'zh-CN' ? 'is-active' : ''}
+                    aria-pressed={locale === 'zh-CN'}
                     onClick={() => setLocale('zh-CN')}
                   >
                     {t('settings.chinese')}
@@ -136,6 +153,51 @@ export default function Settings() {
               </div>
             </section>
 
+            <section className="settings-section">
+              <h2>{t('settings.palette')}</h2>
+              <p>{t('settings.palette_help')}</p>
+              <div className="settings-palettes" role="group" aria-label={t('settings.palette_presets')}>
+                {THEME_PRESETS.map((item) => {
+                  const active = preset === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`settings-palette-card${active ? ' is-active' : ''}`}
+                      onClick={() => setPreset(item.id)}
+                      aria-pressed={active}
+                    >
+                      <span className="settings-palette-swatches" aria-hidden="true">
+                        {item.colors.map((color) => (
+                          <i key={color} style={{ background: color }} />
+                        ))}
+                      </span>
+                      <span className="settings-palette-name">{t(`settings.preset_${item.id}`)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <h3>{t('settings.palette_custom')}</h3>
+              <p>{t('settings.palette_custom_help')}</p>
+              <div className="settings-color-inputs">
+                {colors.map((color, i) => (
+                  <label key={i} className="settings-color-input">
+                    <input
+                      type="color"
+                      value={color}
+                      onChange={(event) => {
+                        const next = [...colors] as ThemeColors;
+                        next[i] = event.target.value;
+                        setColors(next);
+                      }}
+                    />
+                    <span>{color.toUpperCase()}</span>
+                  </label>
+                ))}
+              </div>
+            </section>
+
             <section id="export" className="settings-section">
               <h2>{t('settings.data')}</h2>
               <h3>{t('settings.export')}</h3>
@@ -148,6 +210,9 @@ export default function Settings() {
               >
                 {exporting ? t('settings.exporting') : t('settings.export_button')}
               </button>
+              {exportError && (
+                <p className="settings-status is-error" role="alert">{exportError}</p>
+              )}
             </section>
 
             <div className="settings-signout">

@@ -130,7 +130,7 @@ def create_connection(
     get_owned_fragment(db, user.id, payload.to_fragment_id)
 
     existing = db.scalar(
-        select(Connection.id).where(
+        select(Connection).where(
             Connection.user_id == user.id,
             or_(
                 (Connection.from_fragment_id == payload.from_fragment_id)
@@ -141,13 +141,21 @@ def create_connection(
         )
     )
     if existing is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "code": "CONNECTION_EXISTS",
-                "message": "These fragments are already connected",
-            },
-        )
+        if existing.status != "dismissed":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "CONNECTION_EXISTS",
+                    "message": "These fragments are already connected",
+                },
+            )
+        existing.relation_type = payload.relation_type
+        existing.explanation = payload.explanation
+        existing.origin = payload.origin
+        existing.status = payload.status
+        db.commit()
+        db.refresh(existing)
+        return existing
 
     connection = Connection(user_id=user.id, **payload.model_dump())
     db.add(connection)

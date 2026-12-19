@@ -1,4 +1,5 @@
 import json
+import re
 import uuid
 from collections import Counter
 from datetime import UTC, date, datetime
@@ -6,6 +7,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from app.api.v1.deps import CurrentUser, SessionDep
 from app.api.v1.schemas import (
@@ -40,6 +42,8 @@ def _parse_period(period: PeriodType, value: str | None) -> tuple[str, date, dat
     raw = value or (now.strftime("%Y-%m") if period == "month" else now.strftime("%Y"))
 
     if period == "month":
+        if not re.fullmatch(r"\d{4}-\d{2}", raw):
+            raise _invalid_period()
         try:
             start = datetime.strptime(raw, "%Y-%m").date()
         except ValueError as exc:
@@ -49,6 +53,8 @@ def _parse_period(period: PeriodType, value: str | None) -> tuple[str, date, dat
         end = date(year, month, 1)
         key = raw
     else:
+        if not re.fullmatch(r"\d{4}", raw):
+            raise _invalid_period()
         try:
             start = datetime.strptime(raw, "%Y").date()
         except ValueError as exc:
@@ -95,6 +101,7 @@ def _build_metrics(
     books_finished = db.scalar(
         select(func.count(Book.id)).where(
             Book.user_id == user_id,
+            Book.status == "finished",
             Book.finished_at.is_not(None),
             Book.finished_at >= start_dt,
             Book.finished_at < end_dt,
@@ -142,6 +149,7 @@ def _build_metrics(
         db.scalars(
             select(Book.finished_at).where(
                 Book.user_id == user_id,
+                Book.status == "finished",
                 Book.finished_at.is_not(None),
                 Book.finished_at >= start_dt,
                 Book.finished_at < end_dt,
@@ -200,6 +208,7 @@ def _insights_for(
             .where(
                 Fragment.user_id == user_id,
                 Fragment.deleted_at.is_(None),
+                Fragment.include_in_ai.is_(True),
                 Fragment.created_at >= _start_dt(start),
                 Fragment.created_at < _start_dt(end),
             )
@@ -329,18 +338,35 @@ def generate_report(
         for source in insight.sources
         if source.fragment_id is not None
     ]
-    snapshot = ReportSnapshot(
-        user_id=user.id,
-        period_type=period,
-        period_key=key,
-        metrics=metrics.model_dump(),
-        insights=[insight.model_dump(mode="json") for insight in insights],
-        source_refs=source_refs,
-        version=version,
-    )
-    db.add(snapshot)
-    db.commit()
-    db.refresh(snapshot)
+    snapshot = None
+    for _ in range(3):
+        snapshot = ReportSnapshot(
+            user_id=user.id,
+            period_type=period,
+            period_key=key,
+            metrics=metrics.model_dump(),
+            insights=[insight.model_dump(mode="json") for insight in insights],
+            source_refs=source_refs,
+            version=version,
+        )
+        db.add(snapshot)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            latest = _latest_snapshot(db, user.id, period, key)
+            version = (latest.version + 1) if latest is not None else 1
+            continue
+        db.refresh(snapshot)
+        break
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "REPORT_BUSY",
+                "message": "Could not save the report snapshot, please retry",
+            },
+        )
 
     return ReportResponse(
         period_type=period,

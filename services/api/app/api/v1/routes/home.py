@@ -5,9 +5,10 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 
 from app.api.v1.deps import CurrentUser, SessionDep
-from app.api.v1.schemas import HomeBatchResponse
+from app.api.v1.schemas import FragmentResponse, HomeBatchResponse
 from app.db.models import Fragment, HomeBatch
 
 router = APIRouter(prefix="/home", tags=["resurfacing"])
@@ -16,10 +17,18 @@ BATCH_SIZE = 8
 _UNSEEN_AGE_DAYS = 400.0
 
 
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value
+
+
 def _is_in_batch(fragment: Fragment, now: datetime) -> bool:
     if fragment.deleted_at is not None:
         return False
-    return fragment.snoozed_until is None or fragment.snoozed_until <= now
+    if fragment.snoozed_until is None:
+        return True
+    return _as_utc(fragment.snoozed_until) <= now
 
 
 def _candidates(db: SessionDep, user_id: uuid.UUID, now: datetime) -> list[Fragment]:
@@ -41,9 +50,7 @@ def _base_score(fragment: Fragment, now: datetime) -> float:
     if fragment.last_surfaced_at is None:
         age = _UNSEEN_AGE_DAYS
     else:
-        surfaced = fragment.last_surfaced_at
-        if surfaced.tzinfo is None:
-            surfaced = surfaced.replace(tzinfo=UTC)
+        surfaced = _as_utc(fragment.last_surfaced_at)
         age = min((now - surfaced).total_seconds() / 86400, _UNSEEN_AGE_DAYS)
 
     score = age
@@ -87,20 +94,39 @@ def _select_fragments(db: SessionDep, user_id: uuid.UUID, size: int) -> list[Fra
 
 
 def _create_batch(db: SessionDep, user_id: uuid.UUID) -> HomeBatch:
+    now = datetime.now(UTC)
+    selected = _select_fragments(db, user_id, BATCH_SIZE)
     existing_max = db.scalar(
         select(func.max(HomeBatch.batch_no)).where(HomeBatch.user_id == user_id)
     )
     batch_no = (existing_max or 0) + 1
-    selected = _select_fragments(db, user_id, BATCH_SIZE)
-    batch = HomeBatch(
-        user_id=user_id,
-        batch_no=batch_no,
-        fragment_ids=[str(fragment.id) for fragment in selected],
-    )
-    db.add(batch)
-    db.commit()
-    db.refresh(batch)
-    return batch
+    if not selected:
+        return HomeBatch(
+            id=uuid.uuid4(),
+            user_id=user_id,
+            batch_no=batch_no,
+            fragment_ids=[],
+            created_at=now,
+        )
+    for _ in range(3):
+        batch = HomeBatch(
+            user_id=user_id,
+            batch_no=batch_no,
+            fragment_ids=[str(fragment.id) for fragment in selected],
+        )
+        db.add(batch)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            existing_max = db.scalar(
+                select(func.max(HomeBatch.batch_no)).where(HomeBatch.user_id == user_id)
+            )
+            batch_no = (existing_max or 0) + 1
+            continue
+        db.refresh(batch)
+        return batch
+    raise RuntimeError("Could not allocate a home batch number")
 
 
 def _as_uuid_list(raw_ids: list[str]) -> list[uuid.UUID]:
@@ -157,7 +183,27 @@ def current_batch(user: CurrentUser, db: SessionDep) -> HomeBatchResponse:
     )
     if batch is None:
         batch = _create_batch(db, user.id)
-    return _render_batch(db, user.id, batch)
+        return _render_batch(db, user.id, batch)
+    rendered = _render_batch(db, user.id, batch)
+    if not rendered.fragments and _candidates(db, user.id, datetime.now(UTC)):
+        batch = _create_batch(db, user.id)
+        return _render_batch(db, user.id, batch)
+    return rendered
+
+
+@router.get("/snoozed", response_model=list[FragmentResponse])
+def snoozed_fragments(user: CurrentUser, db: SessionDep) -> list[Fragment]:
+    now = datetime.now(UTC)
+    rows = db.scalars(
+        select(Fragment).where(
+            Fragment.user_id == user.id,
+            Fragment.deleted_at.is_(None),
+            Fragment.snoozed_until.is_not(None),
+        )
+    ).all()
+    hidden = [fragment for fragment in rows if _as_utc(fragment.snoozed_until) > now]
+    hidden.sort(key=lambda fragment: _as_utc(fragment.snoozed_until))
+    return hidden
 
 
 @router.post("/batches/next", response_model=HomeBatchResponse)

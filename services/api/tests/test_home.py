@@ -92,3 +92,40 @@ def test_batches_are_isolated_between_users(client):
     assert bob_batch["batch_no"] == 1
     assert bob_batch["fragments"] == []
     assert alice_fragment["id"] not in bob_batch["fragment_ids"]
+
+
+def test_snoozed_endpoint_lists_hidden_fragments(client):
+    register(client, "snoozelist@example.com")
+    fragment = create_fragment(client, kind="note", content_text="later").json()
+    assert client.get("/api/v1/home/snoozed").json() == []
+
+    client.post(f"{FRAGMENTS}/{fragment['id']}/snooze", json={"days": 30})
+    listed = client.get("/api/v1/home/snoozed").json()
+    assert [item["id"] for item in listed] == [fragment["id"]]
+
+    client.delete(f"{FRAGMENTS}/{fragment['id']}/snooze")
+    assert client.get("/api/v1/home/snoozed").json() == []
+
+
+def test_current_batch_regenerates_after_all_snoozed(client):
+    register(client, "regen@example.com")
+    fragment = create_fragment(client, kind="note", content_text="only one").json()
+    first = client.get(f"{HOME}/current").json()
+    assert fragment["id"] in first["fragment_ids"]
+
+    client.post(f"{FRAGMENTS}/{fragment['id']}/snooze", json={"days": 30})
+    second = create_fragment(client, kind="note", content_text="second").json()
+    regenerated = client.get(f"{HOME}/current").json()
+    assert regenerated["id"] != first["id"]
+    assert [item["id"] for item in regenerated["fragments"]] == [second["id"]]
+
+
+def test_current_batch_without_fragments_is_not_persisted(client):
+    register(client, "empty@example.com")
+    empty = client.get(f"{HOME}/current").json()
+    assert empty["fragments"] == []
+
+    fragment = create_fragment(client, kind="note", content_text="arriving").json()
+    after = client.get(f"{HOME}/current").json()
+    assert after["batch_no"] == 1
+    assert fragment["id"] in after["fragment_ids"]

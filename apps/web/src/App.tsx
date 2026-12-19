@@ -13,6 +13,7 @@ import MarginNav from './components/MarginNav'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { AuthProvider } from './lib/auth'
 import { LanguageProvider, useI18n } from './lib/i18n'
+import { ThemeProvider } from './lib/theme'
 import './styles/spec.css'
 import Bookshelf from './pages/Bookshelf'
 
@@ -46,6 +47,7 @@ export default function App() {
   return (
     <AuthProvider>
       <LanguageProvider>
+        <ThemeProvider>
         <ErrorBoundary>
           <Routes>
             <Route path="/bookshelf" element={<Bookshelf />} />
@@ -68,6 +70,7 @@ export default function App() {
             />
           </Routes>
         </ErrorBoundary>
+        </ThemeProvider>
       </LanguageProvider>
     </AuthProvider>
   )

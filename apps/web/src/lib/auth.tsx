@@ -69,6 +69,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     try {
       await authApi.logout()
+    } catch {
+      // Even if the network call fails, clear the local session so the user is not stuck.
     } finally {
       setUser(null)
       setStatus('anonymous')

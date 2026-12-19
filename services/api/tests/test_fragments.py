@@ -166,3 +166,61 @@ def test_book_archive_includes_fragments_and_stats(client):
     assert len(archive["fragments"]) == 1
     assert archive["fragments"][0]["page"] == 12
     assert archive["stats"]["fragment_count"] == 1
+
+
+def test_search_escapes_like_wildcards(client):
+    register(client, "escape@example.com")
+    create_fragment(client, kind="note", content_text="100% attention")
+    create_fragment(client, kind="note", content_text="plain note")
+
+    assert client.get(FRAGMENTS, params={"q": "%"}).json()["total"] == 1
+    assert client.get(FRAGMENTS, params={"q": "_"}).json()["total"] == 0
+
+
+def test_update_rejects_null_required_fields(client):
+    register(client, "nulls@example.com")
+    fragment = create_fragment(client, kind="note", content_text="stay").json()
+    for field in ("kind", "tags", "include_in_ai", "is_pinned"):
+        response = client.patch(f"{FRAGMENTS}/{fragment['id']}", json={field: None})
+        assert response.status_code == 422, field
+        assert response.json()["detail"]["code"] == "INVALID_FIELD"
+
+
+def test_delete_removes_connections(client):
+    register(client, "delconn@example.com")
+    first = create_fragment(client, kind="note", content_text="one").json()
+    second = create_fragment(client, kind="note", content_text="two").json()
+    client.post(
+        "/api/v1/connections",
+        json={"from_fragment_id": first["id"], "to_fragment_id": second["id"]},
+    )
+
+    assert client.delete(f"{FRAGMENTS}/{first['id']}").status_code == 204
+    assert client.get(f"{FRAGMENTS}/{second['id']}/connections").json() == []
+    assert client.get("/api/v1/deck", params={"focus": second["id"]}).json()["connections"] == []
+
+
+def test_archive_connection_count_filters_status_and_deleted(client):
+    register(client, "conncount@example.com")
+    book = create_book(client, "Connected").json()
+    anchor = create_fragment(
+        client, kind="note", content_text="anchor", book_id=book["id"]
+    ).json()
+    other = create_fragment(client, kind="note", content_text="other").json()
+    third = create_fragment(client, kind="note", content_text="third").json()
+    kept = client.post(
+        "/api/v1/connections",
+        json={"from_fragment_id": anchor["id"], "to_fragment_id": other["id"]},
+    ).json()
+    client.post(
+        "/api/v1/connections",
+        json={"from_fragment_id": anchor["id"], "to_fragment_id": third["id"]},
+    )
+    client.patch(f"/api/v1/connections/{kept['id']}", json={"status": "dismissed"})
+
+    archive = client.get(f"{BOOKS}/{book['id']}/archive").json()
+    assert archive["stats"]["connection_count"] == 1
+
+    client.delete(f"{FRAGMENTS}/{third['id']}")
+    archive = client.get(f"{BOOKS}/{book['id']}/archive").json()
+    assert archive["stats"]["connection_count"] == 0

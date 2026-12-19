@@ -1,37 +1,66 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FragmentRecord } from '../../data/fragments';
 import { useI18n } from '../../lib/i18n';
+import { useDialog } from '../../lib/useDialog';
 
 export default function ArchiveFragmentDetail({
   fragment,
   onClose,
+  onDelete,
 }: {
   fragment: FragmentRecord;
   onClose: () => void;
+  onDelete?: () => Promise<void> | void;
 }) {
   const { t } = useI18n();
   const [isLeaving, setIsLeaving] = useState(false);
   const [isFlipped, setIsFlipped] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const closeTimer = useRef<number | null>(null);
+
+  const origin = fragment.origin ?? 'excerpt';
+  const canFlip = origin === 'excerpt';
+  const originLabel =
+    origin === 'thought'
+      ? t('detail.origin_thought')
+      : fragment.annotation.trim()
+        ? t('detail.origin_excerpt_thought')
+        : t('detail.origin_excerpt');
+
+  useEffect(() => {
+    setIsFlipped(false);
+    setConfirmDelete(false);
+    setDeleting(false);
+    setDeleteError('');
+  }, [fragment.id]);
+
+  const requestDelete = async () => {
+    if (!onDelete || deleting) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await onDelete();
+    } catch {
+      setDeleteError(t('detail.delete_error'));
+      setDeleting(false);
+    }
+  };
 
   const close = () => {
     if (isLeaving) return;
     setIsLeaving(true);
     closeTimer.current = window.setTimeout(onClose, 360);
   };
+  const dialogRef = useDialog<HTMLElement>(close);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close();
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
+  useEffect(
+    () => () => {
       if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
-    };
-    // close 只依赖 setState 与 onClose；isLeaving 用于防重复触发。
-  }, []);
+    },
+    [],
+  );
 
   return (
     <div
@@ -46,6 +75,8 @@ export default function ArchiveFragmentDetail({
       </div>
 
       <section
+        ref={dialogRef}
+        tabIndex={-1}
         className="fragment-detail archive-fragment-detail"
         role="dialog"
         aria-modal="true"
@@ -60,11 +91,12 @@ export default function ArchiveFragmentDetail({
           <span>{fragment.locator}</span>
         </div>
 
-        <div className={`detail-sheet archive-detail-sheet ${isFlipped ? 'is-flipped' : ''}`}>
+        <div className={`detail-sheet archive-detail-sheet ${isFlipped && canFlip ? 'is-flipped' : ''}`}>
           <div className="detail-sheet-inner">
             <article className="detail-sheet-face detail-sheet-front">
               <p className="detail-eyebrow">
-                {fragment.type} <span>/ {t('archivedetail.quote_source')}</span>
+                {originLabel}
+                {canFlip && <span> / {t('archivedetail.quote_source')}</span>}
               </p>
               <h2 id="archive-detail-title">{fragment.body}</h2>
 
@@ -86,7 +118,11 @@ export default function ArchiveFragmentDetail({
               <p className="detail-eyebrow">
                 {t('archivedetail.copy')} <span>/ {t('archivedetail.later')}</span>
               </p>
-              <h2>{fragment.annotation || t('archivedetail.no_annotation')}</h2>
+              {fragment.annotation.trim() ? (
+                <h2>{fragment.annotation}</h2>
+              ) : (
+                <p className="detail-empty-annotation">{t('detail.no_annotation')}</p>
+              )}
 
               <div className="detail-source-line">
                 <strong>{fragment.book}</strong>
@@ -96,15 +132,52 @@ export default function ArchiveFragmentDetail({
           </div>
         </div>
 
-        <div className="archive-detail-actions">
-          <button
-            type="button"
-            className="quiet-action"
-            onClick={() => setIsFlipped((current) => !current)}
-          >
-            {isFlipped ? t('archivedetail.read_quote') : t('archivedetail.read_note')}
-          </button>
-        </div>
+        {(canFlip || onDelete) && (
+          <div className="archive-detail-actions">
+            {canFlip && (
+              <button
+                type="button"
+                className="quiet-action"
+                onClick={() => setIsFlipped((current) => !current)}
+              >
+                {isFlipped ? t('archivedetail.read_quote') : t('archivedetail.read_note')}
+              </button>
+            )}
+            {onDelete && (confirmDelete ? (
+              <span className="archive-delete-confirm">
+                <em>{t('detail.delete_confirm')}</em>
+                <button
+                  type="button"
+                  className="quiet-action archive-delete-yes"
+                  onClick={requestDelete}
+                  disabled={deleting}
+                >
+                  {deleting ? t('detail.deleting') : t('detail.delete_yes')}
+                </button>
+                <button
+                  type="button"
+                  className="quiet-action"
+                  onClick={() => setConfirmDelete(false)}
+                  disabled={deleting}
+                >
+                  {t('detail.delete_cancel')}
+                </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="quiet-action archive-delete-action"
+                onClick={() => {
+                  setConfirmDelete(true);
+                  setDeleteError('');
+                }}
+              >
+                {t('detail.delete')}
+              </button>
+            ))}
+          </div>
+        )}
+        {deleteError && <p className="archive-delete-error" role="alert">{deleteError}</p>}
 
         <div className="detail-source-panel archive-source-panel">
           <span>{t('archivedetail.source_lock')}</span>

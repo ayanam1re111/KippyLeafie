@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { booksApi, type ApiBook, type BookArchiveResponse, type FragmentSummary } from './api'
 import { useAuth } from './auth'
 import { useI18n } from './i18n'
+import { useTheme } from './theme'
+import { type Palette } from './color'
 import { titleToSlug } from '../data/books'
+import { virtualCover } from './virtualCover'
 import type { FragmentRecord, FragmentType } from '../data/fragments'
 import type { ShelfDisplayBook } from '../data/shelfDisplay'
 
-const COVER_COUNT = 18
 const MONTHS = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
@@ -56,6 +58,7 @@ export function toShelfBook(
   book: ApiBook,
   index: number,
   seen: Set<string>,
+  palette: Palette,
   labels: ShelfBookLabels = DEFAULT_LABELS,
 ): ShelfDisplayBook {
   const description = book.description
@@ -67,13 +70,17 @@ export function toShelfBook(
 
   return {
     id: book.id,
+    isbn: book.isbn,
     totalPages: book.total_pages,
+    status: book.status,
+    createdAt: book.created_at,
+    updatedAt: book.updated_at,
     no: String(index + 1).padStart(3, '0'),
     slug: dedupeSlug(titleToSlug(book.title), book.id, seen),
     title: book.title,
     author: book.author ?? labels.unknownAuthor,
     date: formatShelfDate(book.created_at),
-    cover: book.cover_url ?? `/covers/cover-${String((index % COVER_COUNT) + 1).padStart(2, '0')}.jpg`,
+    cover: book.cover_url ?? virtualCover(book.title, palette, book.author ?? '', index),
     summary: description[0] ?? labels.addedSummary,
     category,
     description,
@@ -92,11 +99,12 @@ export function toFragmentRecord(
   fragment: FragmentSummary,
   book: ShelfDisplayBook,
 ): FragmentRecord {
+  const hasExcerpt = Boolean(fragment.excerpt_text && fragment.excerpt_text.trim())
   return {
     id: fragment.id,
     type: FRAGMENT_TYPES[fragment.kind] ?? 'Reflection',
-    body: fragment.content_text ?? fragment.excerpt_text ?? fragment.title ?? '',
-    annotation: fragment.title ?? '',
+    body: hasExcerpt ? fragment.excerpt_text ?? '' : fragment.content_text ?? fragment.title ?? '',
+    annotation: hasExcerpt ? fragment.content_text ?? '' : '',
     book: book.title,
     author: book.author,
     date: formatFragmentDate(fragment.created_at),
@@ -118,6 +126,7 @@ export type LibraryState = {
 export function useLibraryBooks(): LibraryState {
   const { status } = useAuth()
   const { t } = useI18n()
+  const { palette } = useTheme()
   const [apiBooks, setApiBooks] = useState<ApiBook[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(status === 'loading')
@@ -169,8 +178,8 @@ export function useLibraryBooks(): LibraryState {
       },
       pages: (total) => t('book.pages', { n: total }),
     }
-    return apiBooks.map((book, index) => toShelfBook(book, index, seen, labels))
-  }, [apiBooks, t])
+    return apiBooks.map((book, index) => toShelfBook(book, index, seen, palette, labels))
+  }, [apiBooks, t, palette])
 
   return { books, total, loading, error, reload }
 }
@@ -180,18 +189,24 @@ export type BookArchiveState = {
   archive: BookArchiveResponse | null
   loading: boolean
   error: string | null
+  reload: () => void
 }
 
 export function useBookArchive(slug: string | undefined): BookArchiveState {
   const { status } = useAuth()
-  const { books, loading: listLoading, error: listError } = useLibraryBooks()
+  const { books, loading: listLoading, error: listError, reload: reloadList } = useLibraryBooks()
   const book = useMemo(
-    () => books.find((item) => item.slug === slug) ?? null,
+    () => books.find((item) => item.id === slug || item.slug === slug) ?? null,
     [books, slug],
   )
   const [archive, setArchive] = useState<BookArchiveResponse | null>(null)
   const [archiveLoading, setArchiveLoading] = useState(false)
   const [archiveError, setArchiveError] = useState<string | null>(null)
+  const [version, setVersion] = useState(0)
+  const reload = useCallback(() => {
+    reloadList()
+    setVersion((current) => current + 1)
+  }, [reloadList])
 
   useEffect(() => {
     if (!book?.id) {
@@ -219,12 +234,13 @@ export function useBookArchive(slug: string | undefined): BookArchiveState {
     return () => {
       active = false
     }
-  }, [book?.id])
+  }, [book?.id, version])
 
   return {
     book,
     archive,
     loading: listLoading || archiveLoading || status === 'loading',
     error: listError ?? archiveError,
+    reload,
   }
 }

@@ -7,6 +7,7 @@ from sqlalchemy import select
 from app.api.v1.access import get_owned_book
 from app.api.v1.deps import CurrentUser, SessionDep
 from app.api.v1.schemas import ReadingLogCreate, ReadingLogResponse, ReadingLogUpdate
+from app.api.v1.utils import reject_null_fields
 from app.db.models import ReadingLog
 
 router = APIRouter(tags=["reading"])
@@ -57,7 +58,8 @@ def create_reading_log(
 ) -> ReadingLog:
     book = get_owned_book(db, user.id, book_id)
     changes = payload.model_dump(exclude_unset=True)
-    changes.setdefault("date", datetime.now(UTC).date())
+    if changes.get("date") is None:
+        changes["date"] = datetime.now(UTC).date()
     log = ReadingLog(user_id=user.id, book_id=book.id, **changes)
     db.add(log)
     db.commit()
@@ -70,7 +72,9 @@ def update_reading_log(
     log_id: uuid.UUID, payload: ReadingLogUpdate, user: CurrentUser, db: SessionDep
 ) -> ReadingLog:
     log = _get_owned_log(db, user.id, log_id)
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    reject_null_fields(changes, {"date"})
+    for field, value in changes.items():
         setattr(log, field, value)
     db.commit()
     db.refresh(log)

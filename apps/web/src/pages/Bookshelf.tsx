@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import MarginNav from '../components/MarginNav';
 import LibraryEmpty from '../components/LibraryEmpty';
 import OpenBookOverlay from '../components/bookshelf/OpenBookOverlay';
+import AddBookOverlay from '../components/bookshelf/AddBookOverlay';
 import { useAuth } from '../lib/auth';
 import { useI18n } from '../lib/i18n';
 import { useLibraryBooks } from '../lib/library';
@@ -16,8 +17,9 @@ export default function Bookshelf() {
   const navigate = useNavigate();
   const { status } = useAuth();
   const { t } = useI18n();
-  const { books, total, loading, error } = useLibraryBooks();
+  const { books, total, loading, error, reload } = useLibraryBooks();
   const [openBook, setOpenBook] = useState<ShelfDisplayBook | null>(null);
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     document.title = `${t('shelf.title')} — MARGIN / BOOKSHELF`;
@@ -38,6 +40,9 @@ export default function Bookshelf() {
         <header className="bookshelf-spec-heading">
           <h1>{t('shelf.title')}</h1>
           <div className="bookshelf-spec-tools">
+            <button type="button" className="quiet-action" onClick={() => setAdding(true)}>
+              {t('addbook.open')}
+            </button>
             <span>{t('shelf.total', { n: loading ? '—' : total })}</span>
             <Link to="/archive">{t('shelf.view_all')}</Link>
           </div>
@@ -70,7 +75,7 @@ export default function Bookshelf() {
               <div className={`shelf-row shelf-row-${rowIndex + 1}`} key={rowIndex}>
                 {row.map((book) => (
                   <button
-                    key={book.no}
+                    key={book.id ?? book.no}
                     className="shelf-book"
                     type="button"
                     onClick={() => setOpenBook(book)}
@@ -91,6 +96,20 @@ export default function Bookshelf() {
             totalBooks={total}
             onClose={() => setOpenBook(null)}
             onOpenCapture={(fragmentId) => navigate(`/circulation?seed=${fragmentId}`)}
+            onDeleted={() => {
+              setOpenBook(null);
+              reload();
+            }}
+          />
+        )}
+
+        {adding && (
+          <AddBookOverlay
+            onClose={() => setAdding(false)}
+            onCreated={() => {
+              setAdding(false);
+              reload();
+            }}
           />
         )}
       </main>

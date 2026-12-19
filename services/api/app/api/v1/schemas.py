@@ -1,9 +1,10 @@
+import re
 import uuid
 from datetime import date as date_type
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 BookStatus = Literal["want_to_read", "reading", "finished"]
 FragmentKind = Literal["highlight", "note", "reflection", "thought"]
@@ -28,6 +29,7 @@ class UserResponse(BaseModel):
     phone: str | None
     display_name: str | None
     locale: str
+    theme: dict | None = None
     created_at: datetime
 
 
@@ -42,6 +44,15 @@ class BookCreate(BaseModel):
     total_pages: int | None = Field(default=None, ge=1, le=100000)
     status: BookStatus = "want_to_read"
     source: str = Field(default="manual", max_length=24)
+
+
+class BookLookupRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=256)
+
+
+class BookLookupResponse(BaseModel):
+    author: str | None = None
+    description: str | None = None
 
 
 class BookUpdate(BaseModel):
@@ -252,7 +263,7 @@ class ReadingLogResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    book_id: uuid.UUID
+    book_id: uuid.UUID | None
     date: date_type
     progress_page: int | None
     progress_percent: float | None
@@ -340,6 +351,34 @@ class MessageCreate(BaseModel):
     content: str = Field(min_length=1, max_length=8000)
 
 
+class ThemeSettings(BaseModel):
+    preset: str = Field(default="margin", max_length=40)
+    colors: list[str] = Field(min_length=4, max_length=4)
+
+    @field_validator("colors")
+    @classmethod
+    def _check_hex_colors(cls, value: list[str]) -> list[str]:
+        for color in value:
+            if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+                raise ValueError("colors must be #RRGGBB hex strings")
+        return [color.lower() for color in value]
+
+
 class ProfileUpdate(BaseModel):
     display_name: str | None = Field(default=None, max_length=80)
     locale: Literal["en", "zh-CN"] | None = None
+    theme: ThemeSettings | None = None
+
+
+class CoverFromUrlRequest(BaseModel):
+    data_url: str = Field(min_length=16, max_length=9_000_000)
+
+
+class CoverFetchRequest(BaseModel):
+    isbn: str | None = Field(default=None, max_length=32)
+    title: str | None = Field(default=None, max_length=256)
+    author: str | None = Field(default=None, max_length=256)
+
+
+class CoverResponse(BaseModel):
+    url: str

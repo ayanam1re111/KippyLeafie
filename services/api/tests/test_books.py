@@ -138,3 +138,38 @@ def test_archive_returns_book_and_empty_stats(client):
         "reading_log_count": 0,
         "connection_count": 0,
     }
+
+
+def test_delete_book_keeps_fragments_and_reading_logs(client):
+    register(client, "preserve@example.com")
+    book = create_book(client, "Temporary").json()
+    fragment = client.post(
+        "/api/v1/fragments",
+        json={"kind": "note", "content_text": "kept", "book_id": book["id"]},
+    ).json()
+    log = client.post(
+        f"{BOOKS}/{book['id']}/reading-logs", json={"duration_minutes": 20}
+    ).json()
+
+    assert client.delete(f"{BOOKS}/{book['id']}").status_code == 204
+    kept = client.get(f"/api/v1/fragments/{fragment['id']}").json()
+    assert kept["book_id"] is None
+    exported = client.get("/api/v1/me/export").json()
+    assert exported["reading_logs"][0]["id"] == log["id"]
+    assert exported["reading_logs"][0]["book_id"] is None
+
+
+def test_patch_rejects_null_required_fields(client):
+    register(client, "booknull@example.com")
+    book = create_book(client, "Keep").json()
+    for field in ("title", "status", "source"):
+        response = client.patch(f"{BOOKS}/{book['id']}", json={field: None})
+        assert response.status_code == 422, field
+        assert response.json()["detail"]["code"] == "INVALID_FIELD"
+
+
+def test_book_search_escapes_wildcards(client):
+    register(client, "bookescape@example.com")
+    create_book(client, "100% Pure")
+    create_book(client, "Plain")
+    assert client.get(BOOKS, params={"q": "%"}).json()["total"] == 1

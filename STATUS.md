@@ -1,0 +1,494 @@
+# KippyLeafie 项目状态
+
+最后更新：2026-12-19
+
+## 当前阶段（最新）
+
+阶段4–7 完成并经历多轮增强：核心归档闭环（书籍/书摘/笔记/阅读记录/连接/重逢批次）、MARGIN AI 持久化会话与 SSE 流式+引用、Reports/Search/Settings、全站 EN/中文即时切换均已打通；后续完成真实书封抓取（豆瓣→当当→上传→虚拟封面回退）、配色主题系统（4 预设 + 自定义 4 色）、V3.5 视觉改版（YINMIN BLUE + 虚拟书封 + Thought Deck）、笔记/书摘删除入口，以及全部书摘替换为可核实的真实原文。2026-12-19 完成 **V3.6 质量/可玩性/视觉增强**（后端正确性与测试、详情弹层可访问性与关联线索、Capture 笔记模式与草稿修复、书架/档案/书详情闭环、Thought Deck 深链/视图/定位/空态、Search/Reports/Settings/Nav 修复与细节打磨），并按 K 反馈完成删减与体验修正（参考图删除、Archive 搜索栏避让标题、书详情移除阅读记录、Reports 移除标签、Capture 仅留 Excerpt/Thought、Thought Deck Connect 点击修复与分步引导、移除排序切换并明确焦点定位按钮文案）。AI 对话需在服务端配置 `KIPPY_LLM_API_KEY` 才能回答（未配置时界面明确提示、不伪造回复）。AI 嵌入全局方案已给出、尚未实施（pgvector 语义检索 → 全局上下文助手 → 功能级 AI）。WeRead 本轮按 K 决策跳过，手动录入仍完整可用。**回滚基线**：V3.6 开始前的完整目录已打包为 `D:\KippyLeafie-baseline-20261219.tar.gz`，且 git 暂存区保留了前一版可展示文件；本轮未执行任何 git 写操作。本地开发环境当前已关闭（Vite / uvicorn / Postgres 容器均已停止）。
+
+## 2026-12-19 · V3.6 质量 / 可玩性 / 视觉增强
+
+- **后端正确性与测试**：
+  - 搜索类 LIKE 输入统一经 `like_pattern()` 转义 `% _ \`；`PATCH` 禁止把 `title/status/source` 等核心字段置空（422 `INVALID_FIELD`）。
+  - 删除书籍不再级联毁掉用户片段与阅读记录：先将 `Fragment.book_id`、`ReadingLog.book_id` 置空（新增迁移 `20261219_0003_reading_logs_book_nullable`）。
+  - `GET /books/{id}/archive` 不再截断 20 条片段；连接统计只计确认且两端存活的连接；首页批次对 SQLite 朴素时间做 UTC 归一、批次号冲突重试、`/home/snoozed` 返回已隐藏片段；Deck/连接/报告/搜索等路由补齐归属与软删除过滤。
+  - 后端测试从 59 增至 **72 项**（books/fragments/connections/deck/search/home/reading/reports 增补回归用例）。
+- **共享前端地基**：新增 `lib/useDialog.ts`（焦点陷阱、Esc、滚动锁、焦点归还）并接入所有详情/弹层；`useLibraryBooks`/`useBookArchive` 与 `ShelfDisplayBook` 增补真实状态与时间戳；`toFragmentRecord` 修正「书摘优先」展示；i18n 增补大量空态/错误/视图文案。
+- **首页 / 重逢**：恢复已隐藏片段入口（`/home/snoozed`）、真实关联线索跳转、拖拽与可访问性/降级回退补强，3D 小票纹理排版继续打磨（含中英混排）。
+- **详情弹层（Home / Capture / Deck）**：统一可访问弹层与可滚动布局；FragmentDetail 拉取真实已确认连接并展示「相关片段」可继续跳转，背面无批注时有明确空态；删除入口与错误提示保持原位。
+- **Capture**：重新支持 **Note / Excerpt / Thought** 三模式；草稿读写健壮化（损坏数据忽略、清空即删、懒初始化避免覆盖）；最近捕获只渲染真实前 3 条并带错误/空态；表单标签与 id 完整关联。
+- **书架 / 档案 / 书详情**：路由改用稳定 id（兼容旧 slug）；Archive 新增搜索、状态筛选、排序与计数/无匹配态；BookArchive 新增阅读状态切换（乐观更新）、统计卡、片段列表跳转 Deck、阅读记录列表、封面替换/清除回退与状态刷新；OpenBookOverlay 增补加载/错误/重试与类型本地化。
+- **Thought Deck（Circulation）**：
+  - URL 深链真正生效：`focus`/`seed`、`thread_id`、`book_id`、`sort` 驱动 `/deck` 请求（book/thread/all）；新增排序切换（时间/关联，后按 K 反馈移除）、按书籍过滤、定位焦点按钮，并同步回 URL（可分享/前进后退）。
+  - 载入或定位时按 3D 平面投影自动把焦点卡片平移至视口；平移边界改为随版面尺寸自适应（不再固定 ±820/±460）。
+  - 新增加载/错误重试/空状态（引导去 Capture）；连线提示 toast 4 秒自动消失；拖动逻辑隔离详情弹层；焦点/标记描边改用主题 token。
+- **Search / Reports / Settings / Nav**：
+  - Search：URL `q` 双向同步、错误可重试、书籍链接改稳定 id、片段类型本地化、空摘录回退正文。
+  - Reports：生成失败不再覆盖整个报告（独立错误提示）、生成结果防串周期、时间线 aria、类型本地化、书籍出处可跳转。
+  - Settings：加载态、`#export` 直达滚动、导出错误独立展示、blob URL 延迟释放、语言按钮 aria-pressed。
+  - MarginNav：用户菜单增补 `aria-haspopup/controls`、打开聚焦首项、↑↓/Home/End 循环、Esc 关闭并归还焦点。
+- **验证**：前端 `tsc -b` 0、ESLint 0 warning、Vitest 3 项通过、`pnpm build` 通过（Home chunk 体积告警为既有非阻塞项）；后端 Ruff 全绿、pytest 72 项通过。本地服务未启动，未做浏览器实机走查（列入 P1）。未执行任何 git 写操作。
+
+## 2026-12-19 · 按 K 反馈的删减与体验修正
+
+- **参考图**：删除 `docs/visual-reference/ancient-jp-web/` 下 7 张参考 PNG，同步修正 STATUS 历史记录说明。
+- **书详情（BookArchive）**：整块移除 Reading Logs 列表与「READING LOGS」统计卡，统计改为「片段 / 关联」两列；清理 `readingApi` 调用、`.book-detail-logs*` / `.book-detail-inline-retry` CSS 与相关 i18n 键（后端 reading-log 接口与数据保留）。
+- **Reports**：移除 Tags 分布区块（JSX、`.reports-tags` 样式、`reports.tags` i18n），时间线与类型分布保留。
+- **Capture**：移除 Note 模式，仅保留 Excerpt / Thought；旧草稿中的 `note` 模式自动映射为 `thought` 并保留已输入文字；kicker、面板标题与 aria 文案同步调整，相关 i18n 键清理。
+- **Archive**：`.archive-toolbar` 由 `top: 10.4%` 上移至 `3.4%`，与「返回书架」同处顶栏，不再与 “The books that stayed.” 大标题重叠（仅位置调整，搜索/筛选/排序功能不变）。
+- **Thought Deck / Connect**：
+  - 卡片内部（含 WebGL 反光层）统一 `pointer-events: none`，点击/悬停始终落在 `.matrix-ticket-shell` 按钮本体；触屏指针不再触发反光层 DOM 替换导致点击丢失。
+  - 切换 Connect 时自动关闭浏览详情；从 `focus`/`seed` 进入时自动将焦点卡设为起点；Esc 逐级关闭详情 / 清空选择 / 退出 Connect。
+  - Connect 面板常驻「第 n / 3 步」引导（选起点 → 选终点 → 选关系并确认），无起点时仅显示引导与退出；卡片显示 `FROM`/`TO` 角色徽标；已连接的两张卡点击时给出提示、不再重复提交；选择目标后才展开关系/理由输入；部分失败保留选择便于重试。
+- **文档**：`MARGIN_PRD_V3.0_CC.md` 同步删除 Note 模式、书详情阅读记录、Reports 标签分布，补充 Connect 引导与深链参数（`book_id`/`thread_id`）；`docs/P1_BACKLOG.md` 更新阅读记录入口说明。
+- **验证**：前端 `tsc -b` 0、ESLint 0 warning、Vitest 3 项通过、`pnpm build` 通过（Home chunk 903KB 体积告警为既有非阻塞项）；后端 Ruff 全绿、pytest 72 项通过。未执行任何 git 写操作；已按 K 要求将改动 `git add -A` 加入暂存区（未 commit）。
+
+## 2026-12-19 · Thought Deck 工具栏精简（按 K 最新反馈）
+
+- **移除排序切换**：删除工具栏 `SORT / Chronological / Connected` 一组控件（与顶部 Connect 模式混淆）；前端请求不再携带 `sort`，`/deck` 默认时间顺序；清理 `changeSort`、`.circ-toolbar-group*` 样式与 `circulation.sort_*` i18n 键（`lib/api.ts` 与后端 `sort` 能力保留，未破坏 API）。
+- **明确焦点定位按钮**：`circulation.locate_focus` 文案改为 EN `CENTER THE FOCUS CARD ⌖` / 中文 `把焦点卡片移回中央 ⌖`，点击仍把焦点卡平移回视口中央。
+- **文档**：`MARGIN_PRD_V3.0_CC.md` §3.4 改为默认时间顺序、不提供排序切换（仅保留按书籍过滤与定位按钮）。
+- **验证**：前端 `tsc -b` 0、ESLint 0 warning、Vitest 3 项通过、`pnpm build` 通过（Home chunk 903KB 既有告警）；后端本轮未改动。未执行任何 git 写操作；改动已 `git add -A` 加入暂存区（未 commit）。
+
+
+
+## 2026-12-07 · 书封抓取增强（ISBN → 书名 → 虚拟封面）+ 种子 ISBN
+
+- **需求（K）**：两条增强同时加——优先 ISBN；用户没填 ISBN 就用书名；都没找到则回退预设虚拟封面。
+- **后端统一解析**：`app/services/covers.py` 新增 `resolve_cover(isbn?, title?, author?)`：先试 ISBN（非法/无结果则继续），再试书名搜索，最后返回 `None`（前端回退虚拟封面）。新增豆瓣书名搜索 `_douban_search_cover`，走 `book.douban.com/j/subject_suggest` 取首个 `pic`（原 mobile `rexxar` 搜索接口实测返回 `traversal_error`，已弃用）；当当改为通用 `_dangdang_search(key)`，书名路径复用为兜底。`POST /covers/fetch` 入参改为 `{isbn?, title?, author?}`（至少提供其一，否则 422；未命中 404）。
+- **前端自动抓取**：`coversApi.fetch(params)`；`AddBookOverlay` 手动「抓取」支持 ISBN 或书名；**提交时若既没上传也没手动抓取，则自动解析封面**（ISBN 优先→书名），未命中则 `cover_url=null` 交给虚拟封面。`BookArchive` 详情「替换封面」在输入框为空时先回退使用已存 `book.isbn`，再回退书名/作者（`ShelfDisplayBook` 增可选 `isbn`）。
+- **种子 ISBN（真实、豆瓣可解析）**：为 12 本书中 11 本补 `isbn`（列表见 `seed_demo.py` BOOKS）；《酸面团》暂无豆瓣可解析版本，留空→书名检索/虚拟封面。经典英文原版书用原版 ISBN（如 The Creative Act `9780593652886`）。
+- **实测（宿主 venv）**：`resolve_cover(isbn=9787544722278)` → `/api/v1/covers/*.jpg`；`title=皮拉内西` → 真封面（书名路径命中）；`title=酸面团` → `None`（回退虚拟）。豆瓣 `book.douban.com/isbn/{isbn}/` 对 11 个 ISBN 均 301→书目页。
+- **验证**：前端 `tsc -b` 0、ESLint 0、Vitest 3、`pnpm build` 通过；后端 Ruff 全绿、pytest 55 通过。
+- **启用**：现有 demo 库需重跑 `seed_demo.py`（幂等，先删 demo 用户再建）才会写入 ISBN；随后在书架/书详情点「抓取」即可看到真实封面。
+
+## 2026-12-07 · 配色主题系统 + 默认英文 + 卡牌桌修复
+
+- **卡牌桌空白修复**：`Circulation` 的 `/deck` 请求 `limit:120` 超过后端上限（`le=100`）→ 422 → 卡片池为空、只剩顶部浏览/连线。改为 `limit:100`，卡片恢复正常。
+- **首页换一批**：按钮文字色由橙 `#FF4D00` 改为黑 `#101114`（`.hero-shuffle`），仍显示批次号。
+- **界面默认英文**：`i18n` 的 `STORAGE_KEY` 升为 `margin.locale.v2`，并移除「按账号 locale 自动切换」逻辑，首次进入恒为英文；数据（书名/书摘）保持库内中文。中文标题去句号（hero2 / quiet_title / empty_title）。
+- **配色主题系统（4 套 + 原味默认 + 自定义 4 色）**：
+  - 规则：4 色中 3 色作卡纸、最深一色作连接线与全站强调色；卡纸文字色按 WCAG 对比度从 4 色自动取，<4.5 回退近黑/近白（双色参考图风格）。
+  - `lib/color.ts`（纯函数：亮度/对比度/`makePalette`）、`lib/theme.tsx`（`ThemeProvider`/`useTheme`、预设 margin/sandstone/macaron/dusk/neon、localStorage `margin.theme`、`PATCH /me` 跨设备同步、写入 `<html>` 内联 `--thread/--cobalt/--cyan/--mint/--cyan-bright`）。
+  - 三处表面接入：首页 3D 小票（`cardTexture` + `RackCarousel` 传 `palette`）、Thought Deck 卡牌（`Circulation` 的纸/墨/连线 + `ReflectiveCard` 明暗）、虚拟书封（`virtualCover` + `toShelfBook`）。
+  - 入口：仅 Settings「配色方案」区（预设色卡 + 4 个取色器），切换即时生效并同步。
+  - 后端：`User.theme` JSON 可空列 + `ThemeSettings{preset, colors[4]}` 校验（仅 `#RRGGBB`）+ 迁移 `20261207_0002`（已 upgrade head）。
+- **卡牌桌拖动交互修复**：`endDrag` 之前不清除拖动、`moveDrag` 无按键也平移 → 单击后整块版面永久跟随鼠标、`moved` 标志持续吞掉点击（导致无法切换连线/点卡片）。改为：拖动带 `active` 按下态，`moveDrag` 仅在按住（`buttons!==0`）时平移，松开/取消即结束；按下卡片或工具栏时清空残留拖动，保证点击（含「浏览/连线」切换与卡片选择）正常。
+- 验证：前端 `tsc -b` 0、ESLint 0、Vitest 3 通过、`pnpm build` 通过；后端 Ruff 全绿、pytest 55 通过；`alembic current` = `20261207_0002 (head)`。
+
+## 2026-12-07 · 片段详情卡区分「想法 / 书摘+思考」
+
+- **右上角标签**：不再恒显片段类型（`REFLECTION`）。改为按来源区分：纯想法 → `THOUGHT`；书摘且写了想法 → `EXCERPT + THOUGHT`；书摘但未写想法 → `EXCERPT`（中文本地化「想法 / 书摘 / 书摘 + 想法」）。
+- **翻面逻辑**：通过 thought 添加（无摘录）的片段**不再翻面**，隐藏翻面按钮（单面呈现想法本体）；通过 excerpt 添加的片段保留翻面：正面=书摘、反面=想法；若未写想法，反面空白（不再是「还没有批注」占位）。
+- **数据信号**：`FragmentRecord` 增可选 `origin: 'excerpt' | 'thought'`；`toCaptureRecord` 以「是否有 `excerpt_text`」判定（excerpt 录入必有摘录、thought 录入必无），避免误判；预览数据无该字段时回退 `excerpt`（保持原预览可翻面）。
+- **落地组件**：`FragmentDetail`（Capture / Home）与 `ArchiveFragmentDetail`（Circulation Deck）同步此逻辑；后者的 eyebrow 对想法不再显示「摘自书页」，并在切换片段时重置翻面。
+- 验证：`tsc -b` 0、ESLint 0、Vitest 3 通过、`pnpm build` 通过。
+
+## 2026-12-07 · 切换器修复 + Thought Deck 浮空发光线索 + 移除首页 Follow the thread
+
+- **「浏览 / 连线」切换无法点击（根因修复）**：`.spec-header` 固定导航栏（透明但 `pointer-events:auto`）横跨顶部 54px，压住了位于 `top:18px` 的切换器并吞掉点击。改为 `.spec-header { pointer-events:none }`、仅 `.spec-nav` / `.spec-header-tools` 恢复 `auto`；同时切换器 `top → 72px`、按钮放大（字号 13、内边距 10×26、容器 5、hover 底色）。
+- **卡片墙连线不可见（根因修复）**：原 `.matrix-threads` `z-index:0` 在卡面之下、且 `viewBox` 未计入矩阵 `padding:58px` 导致端点错位。改为 `top/left:58px` + `width/height: calc(100% - 116px)` 与网格 1:1 对齐，`z-index:6` 且 `transform: translateZ(30px)` 真正浮在卡墙之上。
+- **浮空发光线索交互**：默认不显示连线；悬停某卡时只渲染与它相连的线（`thread-group` 渐入），**相连卡浮起**（`translateZ 38px` + 生长 + 淡描边）、**无关卡压暗后退**（`opacity .5` + `brightness .82` + `translateZ -10px`），移出复原。线为三层：发光晕 + 主描边（`--thread`）+ 沿路径流动的高光脉冲，端点光点；距离自适应上拱。连线模式选中源卡后常显其连线，悬停其它卡额外画一条虚线预览。
+- **首页移除 Follow the thread**：删除 `threadId/threadRelated` 状态、相关重排、底部线索横幅、`onFollowThread` 按钮与 `fragmentsApi.connections` 调用；`FragmentDetail` 同步去掉 `onFollowThread` 属性与按钮，背面提示文案改为中性描述（`detail.follow_hint`）。
+- 验证：`tsc -b` 0、ESLint 0、Vitest 3 通过、`pnpm build` 通过（Home chunk 901KB 告警仍为既有非阻塞项）。
+
+## 2026-12-07 · V3.5 视觉/交互改版（8 项）
+
+- **配色/字体地基**：全站移除克莱因蓝，主蓝统一为 YINMIN BLUE `#2E4C8C`（`home.css` 的 `--cobalt/--cyan/--mint/--thread` 等 token 一次改定，各处 `var()` 自动跟随）；新增 `--cyan-bright #8AA0C8` 供深色底（`.detail-sheet-back`）可读；思想连线统一 `--thread #2E4C8C`。字体补系统中文栈：标题 `Songti SC/SimSun/Noto Serif SC`，正文 `PingFang SC/Microsoft YaHei/Noto Sans SC`，未自托管子集。
+- **Archive**：顶部新增「← 返回书架」入口（`.archive-back`，跳 `/bookshelf`）。
+- **OpenBookOverlay**：右页改为可滚动时间线并同时展示「书摘（excerpt）+ 想法（thought）」，左页保持原样。
+- **Capture**：移除 `note` 模式与 `title` 输入字段；Recent Captures 直接显示片段内容并单行截断。
+- **虚拟书封**：新增 `lib/virtualCover.ts`，按书名/作者生成排版式 SVG（data-URI，三套纸色/自适应字号/中文按字断行），经 `toShelfBook` 全站生效，替代固定 `cover-XX.jpg` 回退。
+- **首页**：新增显式「换一批 ↻」按钮（`hero-shuffle`，调用 `homeApi.next`，含批次号），替代原隐蔽的打印按钮；`three/cardTexture.ts` 的 `wrapText` 改为 CJK 逐字断行、拉丁按词断行，书名/书摘字号放大以撑满小票；补小屏（≤768px）下按钮与标题适配。
+- **Thought Deck（Circulation）重设计**：全量池铺开（`/deck scope=all`），支持 1:1 与 1:N 建立连接、选择关系类型并写「为什么相连」备注；连接以 SVG 曲线 + `#2E4C8C` 线程绘制在 3D 倾斜平面内；修复「点卡片后页面跟鼠标动」的平移 bug（仅空白处可拖动）；保留 3D 倾斜版面。
+- **中文示例数据**：`seed_demo.py` 改为全中文书籍/作者/简介、22 条中文片段、4 条中文说明连线、1 个中文 MARGIN AI 会话；demo 用户 `locale=zh-CN`、显示名「林深」；已对本地 Postgres 重跑成功（books=12、fragments=22、logs=17、links=4、conversation=1）。
+- 验证：前端 `tsc -b` 0 错误、ESLint 0、Vitest 3 项通过；后端 Ruff `All checks passed`、pytest 55 通过；seed 实跑成功，库内中文与 `zh-CN` 落库确认。
+- 说明：中文书目未写 ISBN（豆瓣搜索页为加密数据，不猜以免张冠李戴）；真实封面仍在「＋ ADD BOOK」或书详情填 ISBN 抓取，中国网络下豆瓣命中最佳。
+
+## 2026-12-07 · 本地环境重启 + 演示数据复跑 + 书封网络诊断
+
+- 环境：Docker 引擎重新启动（29.4.2）；仅用 `postgres` 容器（`localhost:5432`）。数据库迁移已在 head `64d080ab898b`，12 张核心表齐全，无需重跑。
+- 重跑 `services/api/scripts/seed_demo.py`（幂等：先删旧 demo 用户再建）。确认库内：users=1、books=12、fragments=22、reading_logs=17、connections=4、conversations=1、messages=2；中文书名/作者存储正常（UTF-8）。
+- 运行方式：API 用宿主 venv（`KIPPY_DATABASE_URL=...@localhost:5432`，uvicorn :8000），前端 `pnpm dev`（:3000）。均验证 200。
+- 验证：`/auth/login` 200、`/auth/me` 200、`/books` total=12、`/home/batches/current` 返回 8 条、经 Vite 代理 `POST /api/v1/auth/login` 200。
+- demo 账号：`demo@margin.local` / `margin1234`。
+- **书封网络诊断**：本机能出网（`https://www.baidu.com` 200），但 `www.googleapis.com`、`openlibrary.org` 均连接超时（000，被墙）。现有 `POST /covers/fetch`（先 Google Books 再 OpenLibrary）在本网络下必然抓取失败 → 只能回退占位封面；手动上传（`POST /covers/upload`）与本地占位回退不受影响。
+- **豆瓣可行性已实测（2026-12-07）**：`book.douban.com/isbn/{ISBN}/` + 浏览器 UA → 200 跳书目页并含 `og:image`；封面图需带 `UA + Referer: https://book.douban.com/` 才 200（裸请求 418），实测取到 341×499 真 JPEG。百度无可用书籍封面接口，不采用。
+- **K 决策（2026-12-07）：豆瓣优先，回退换成国内可达站（不用 OpenLibrary）。** 已实现：
+  - `covers.py`：`fetch_cover_for_isbn()` 顺序改为 `豆瓣 → 当当`；移除被墙的 Google Books/OpenLibrary。豆瓣按 `book.douban.com/isbn/{isbn}/` 取 `og:image`，附图需 `Referer`；当当按 `search.dangdang.com?key={isbn}` 取首个商品封面（`ddimg.cn`，实测 `/.../{id}-1_b_*.jpg`）。均加浏览器 UA、8s 超时、图片域名白名单、6MB 上限、魔数校验。
+  - `config.py` 删除已不用的 `google_books_key`。
+  - 实测：`POST /covers/fetch {"isbn":"9780593652886"}` → 200，返回同源 `/api/v1/covers/{uuid}.jpg`（豆瓣真封面 341×499），后端与 Vite 代理均 200 `image/jpeg`；已 PATCH 挂到《The Creative Act》。
+  - 回归：Ruff 全绿、pytest 55 通过。
+  - 说明：中文书目种子未含 ISBN（豆瓣搜索页为加密 `__DATA__`，不猜 ISBN 以免张冠李戴）；真实使用时在「＋ ADD BOOK」或书详情填 ISBN 即可抓取，中国网络下豆瓣命中中文书最佳。反爬/ToS 风险见 P1。
+
+## 2026-12-05 · Demo 数据种子 + 本地全栈联调
+
+- 新增 `services/api/scripts/seed_demo.py`（幂等：重跑先删 demo 用户再建）。写入：demo 用户、12 本书（finished/reading/want 与 EN/中文混排）、22 条片段（highlight/note/reflection/thought，含 tags/page/chapter/mood，3 条 pinned）、17 条阅读记录、4 条 Fragment–Connection、1 个 MARGIN AI 会话（用户+助手消息与 citations）。片段/阅读记录日期分布于 2026 全年，当月（2026-12）留量，Reports 月/年视图均有数据。
+- 书籍 `cover_url` 一律留空 → 前端按索引回退到 `/covers/cover-01..18.jpg`，书架即呈现完整封面墙（验证回退逻辑）。
+- 迁移：对 Docker Postgres 执行 `alembic upgrade head`，从基线 `20261111_0001` 升到 `64d080ab898b`（core archive schema）；确认 11 张核心表存在。
+- 本轮运行方式（Docker api/web 镜像为 3 周前旧码且 PyPI 拉取超时，改用宿主当前代码）：
+  - 仅 Postgres 用 Docker（已 `up`，`localhost:5432`）。
+  - API：`services/api` 下 `KIPPY_DATABASE_URL=postgresql+psycopg://kippy:651324@localhost:5432/kippyleafie .venv/Scripts/python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000`。
+  - 前端：根目录 `pnpm dev:web` → `http://localhost:3000`（`/api` 代理到 8000）。
+- 验证：`/api/v1/health/ready` 200；demo 登录 OK；`/books` total=12；`/home/batches/current` 返回 8 条批次；`/reports?period=month`（2026-12）books_added=1、fragments=3、logs=2、minutes=85。Vite 经代理 `/api/v1/health/ready` 200、首页 200。
+- demo 账号：`demo@margin.local` / `margin1234`。
+- 待办：真实书封方案待 K 决策后实现（见 P1_BACKLOG）。
+
+## 2026-12-05 · 真实书封（抓取 + 上传）+ 添加书籍表单
+
+- 方案：K 选择「混合」——填 ISBN 自动抓取，抓不到可上传，均无则回退占位封面；详情页支持替换。
+- 后端（不新增依赖）：
+  - `config` 增 `media_dir`（默认 `media`）、`google_books_key`（可选，提高配额）；`.gitignore` 忽略 `media/`。
+  - `app/services/covers.py`：魔数校验（JPEG/PNG/GIF/WebP）、6MB 上限、存 `media/covers/{uuid}.{ext}`、`fetch_cover_for_isbn()` 先 Google Books 再 OpenLibrary 兜底；不做重编码（Pillow 未引入，记 P1）。
+  - `app/api/v1/routes/covers.py`：`GET /api/v1/covers/{name}`（公开、`immutable` 强缓存、防目录穿越）；`POST /covers/upload`（登录，JSON base64 data URL）；`POST /covers/fetch`（登录，JSON `{isbn}`，无结果 404 `COVER_NOT_FOUND`）。
+  - 封面一律同源 `/api/v1/covers/...`，`OpenBookOverlay` canvas 取色不被污染。
+- 前端：
+  - `lib/api.ts` 新增 `coversApi.upload/fetch`。
+  - 新增 `components/bookshelf/AddBookOverlay.tsx`（双栏：左封面预览+抓取/上传/清除，右表单 标题/作者/ISBN/页数/语言/状态/简介），提交 `booksApi.create({..., cover_url})`。
+  - `Bookshelf` 头部工具区加「＋ ADD BOOK」入口；创建成功关闭并 `reload()`。
+  - `BookArchive` 封面下加「替换封面」：按 ISBN 抓取 / 上传 / 清除，成功 `PATCH /books/{id}` 即时换图。
+  - 新增 `addbook-*` 与 `book-detail-cover-*` 样式（追加到 `home.css`，仅新增不改旧规则）；补 EN/zh 文案。
+- 验证：后端 pytest 55 通过、Ruff 全绿；前端 ESLint 0 error、`tsc + vite build` 通过；真实 HTTP 端到端登录→上传→带封面建书→读取 `cover_url` 干净同源→删除 204 通过。
+- 环境限制：当前沙箱无外网，Google Books/OpenLibrary 均 ConnectTimeout，`/covers/fetch` 在本机只能回退 404；成功分支已用注入图片验证存储正确。K 在联网环境点「按 ISBN 抓取」即可实际拉取。
+
+## 2026-12-05 · 阶段4–7 重逢 / Agent / 报告 / 加固（前后端完成）
+
+后端（此前完成，本轮回归验证）：
+
+- 首页重逢：`/home/current|next` 批次、`fragments` 的 pin / snooze / unsnooze；结合 `last_surfaced_at` / `snoozed_until` 选择浮出片段。
+- Fragment–Connection：查询与创建关联，供“沿线索”重排。
+- Deck / Search / ReadingLog：`/deck`（scope/sort/focus/thread/book）、全局搜索、阅读记录。
+- Reports：周期统计（新增/读完书籍、阅读记录与分钟、片段/类型/标签/时间线）+ 快照；无模型 Key 时 AI 洞察明确不可用。
+- Agent：会话/消息持久化、SSE 流式（tool / citations / message / error / done 帧）、LLM adapter 走 OpenAI 兼容 `chat/completions`（`deepseek-flash`）；Key 仅在服务端 env；`AI_NOT_CONFIGURED` 明确返回。
+- 测试：后端 pytest 55 项通过，Ruff `All checks passed`。
+
+前端：
+
+- `lib/api.ts` 扩展 `homeApi / connectionsApi / deckApi / searchApi / readingApi / reportsApi / agentApi / meApi` 及全部类型。
+- 新增 `lib/i18n.tsx`：EN / zh-CN 扁平字典、`LanguageProvider`（嵌套于 AuthProvider）、`localStorage: margin.locale`、登录后 PATCH `/me` 持久化、`document.documentElement.lang` 同步。
+- `Home.tsx`：接真实重逢批次；Pin/Hide（snooze 30 天）/Restore、沿线索按连接重排；错误/加载/空状态。
+- `Circulation.tsx`：接 `/deck`，支持 `focus/seed/thread/book/scope/sort` 查询参数；匿名回退预览数据。
+- `MarginAI.tsx`：真实会话列表/新建/读取/发送；SSE 增量渲染、引用跳转 `/circulation?focus=`、中止控制；未配置与错误状态明确提示。
+- 新增 `Reports.tsx + styles/reports.css`：周期切换、指标卡、时间线、类型/标签分布、洞察与出处跳转、生成报告。
+- 新增 `Search.tsx`：防抖 280ms 搜索书籍/片段，结果跳转。
+- 新增 `Settings.tsx`：显示名保存、语言切换（即时生效并持久化）、档案 JSON 导出、登出。
+- 新增 `styles/tool-pages.css`；`App.tsx` 增加 `/reports` `/search` `/settings` 路由并接入 `LanguageProvider`。
+- `MarginNav`：所有导航项改 `Link`，搜索图标可点，用户菜单接 Settings / Data & Export / Sign Out。
+- 全站 i18n 接线：Home、FragmentDetail、ArchiveFragmentDetail、Bookshelf、Archive、BookArchive、Capture、Circulation、MarginAI、Reports、Search、Settings、Auth、MarginNav、OpenBookOverlay、`library.ts` 书架标签（状态/页数/未知作者/加入档案）均走字典。
+- 验证：前端 ESLint 0 error 0 warning（已清理 2 条旧 unused-disable）、`tsc + vite build` 通过、Vitest 3 项通过。
+- 保持现有视觉结构/类名不变，仅新增页面与所需样式；表单/弹层文案改为可翻译文本。
+- Git：提交 `3905566 feat: complete archive loops, MARGIN AI, reports and i18n`，已推送 `origin/main`。未提交内容：`.env`、真实 Key、PRD/STATUS/docs/visualcharacter 等（由 `.gitignore` 与 `.git/info/exclude` 排除）。
+
+## 2026-12-05 · 阶段3 记录闭环（后端 + Capture）
+
+- 新增 `app/api/v1/routes/fragments.py`：`GET/POST /api/v1/fragments`、`GET/PATCH/DELETE /api/v1/fragments/{id}`。
+- `kind` 校验：`highlight` 必须有 `excerpt_text`；`note/reflection/thought` 必须有 `content_text`；不满足返回 422 `INVALID_FRAGMENT_BODY`。
+- 列表支持 `q`（标题/摘录/正文模糊）、`kind`、`book_id`、`pinned`、`sort=created_desc|updated_desc`、分页（page_size 上限 100）；排除软删除。
+- 全接口按 `user_id` 隔离；书籍关联校验归属（越权 404 `BOOK_NOT_FOUND`）；片段不存在或越权 404 `FRAGMENT_NOT_FOUND`。
+- 软删除：`DELETE` 置 `deleted_at`，不物理删除；Archive 聚合的片段与统计同步排除。
+- 新增 `tests/test_fragments.py` 10 项；后端 pytest 总计 33 项通过，Ruff 通过。
+- 前端 `lib/api.ts` 新增 `fragmentsApi`（list/get/create/update/remove）与相关类型；`toQuery` 支持 boolean。
+- 新增 `lib/fragments.ts`：日期格式化、`toCaptureRecord`（ApiFragment → FragmentRecord）、`useRecentFragments`（认证感知 + refresh）。
+- `Capture.tsx` 全面重写：
+  - Note/Excerpt/Thought 三种模式真实保存（excerpt→`highlight`，note→`note`，thought→`thought`），校验与错误提示。
+  - 草稿自动保存：`localStorage` key `margin.capture.draft.v1`，600ms 防抖，状态显示 `DRAFT RESTORED` / `DRAFT AUTO-SAVED`（PRD 原为 IndexedDB —— 功能等价偏差，已记 P1）。
+  - 书籍下拉与搜索改为 `useLibraryBooks` 真实数据，可选关联（“No linked book”）。
+  - RECENT CAPTURES 改为 `useRecentFragments` 真实数据，点击打开 `FragmentDetail` 叠层。
+  - 按 PRD §2/§3.3 移除死控件：微信读书浮层、Enter ISBN / ADD MANUALLY、写死“Drafts (2)”、演示预填文本与装饰图标（**视觉有变动**，因 PRD 要求）。
+- `FragmentDetail.tsx` 的 Pin / Follow / Hide 改为可选回调，仅传入时渲染，避免 Capture 复用时出现死按钮；`View source` 保留。
+- `spec.css` 增补 Capture 相关细样式（保存状态、草稿状态、登录引导、书籍占位、空提示）。
+- 前端验证：ESLint 0 error（2 条既有 warning）、生产构建通过、Vitest 3 项通过。
+- 真实 HTTP 端到端（临时 SQLite，不触碰 Postgres）：注册 201 → 建书 → 建 highlight 201（tags/page）→ 非法 note 422 → 筛选列表 → pin PATCH → archive 统计 → DELETE 204 → 列表清空，均通过；临时数据已删除。
+
+## 2026-12-05 · 阶段2 书籍闭环（后端完成）
+
+- 新增 `app/api/v1/routes/books.py`：`GET/POST /api/v1/books`、`GET/PATCH/DELETE /api/v1/books/{id}`、`GET /api/v1/books/{id}/archive`。
+- 列表支持标题/作者模糊搜索 `q`、状态过滤 `status`、排序 `sort=updated_desc|created_desc|title_asc`、分页 `page/page_size`（上限 100）。
+- 所有接口按 `user_id` 隔离；未登录返回 401，越权访问返回 `BOOK_NOT_FOUND`。
+- `PATCH` 状态切到 `reading` 自动补 `started_at`，切到 `finished` 自动补 `finished_at`；非法状态由 Pydantic 返回 422。
+- Archive 聚合返回书籍信息、最近 20 条未删除 Fragment 摘要，以及 fragment/reading_log/connection 三项统计。
+- `schemas.py` 增加 BookCreate/BookUpdate/BookResponse/BookListResponse/FragmentSummary/BookArchiveStats/BookArchiveResponse。
+- 新增 `tests/test_books.py` 10 项测试；后端 pytest 总计 23 项通过，Ruff 通过。
+- 前端 `src/lib/api.ts` 新增 `booksApi`（list/get/create/update/remove/archive）及 `ApiBook`/`BookListResponse`/`BookArchiveResponse` 类型。
+- 登录/注册 UI（K 确认：复用现有杂志语法）：新增 `/auth` 页面 `pages/Auth.tsx` + `styles/auth.css`（「READER FILE」登记卡），MarginNav 用户菜单接入真实登录态与 Sign Out。
+- 认证状态：新增 `lib/auth.tsx`（AuthProvider/useAuth，启动时 `/auth/me`）；未登录时书架/档案显示空状态并引导登录。
+- 真实数据源（K 确认：完全切真实数据）：新增 `lib/library.ts`（`useLibraryBooks`/`useBookArchive`，ApiBook → ShelfDisplayBook 映射，封面缺失循环使用 `/covers` 占位）；Bookshelf、Archive、BookArchive 全部改为 API 数据；OpenBookOverlay 的时间线改为读取 `/books/{id}/archive` 的真实 fragments。
+- 空状态：新增 `components/LibraryEmpty.tsx` + `.library-empty` 样式（杂志语法：kicker + 衬线文案 + 下划线链接）。
+- 创建书籍时若直接给 `reading`/`finished` 状态，自动补 `started_at`（`finished` 同时补 `finished_at`）；新增对应测试。
+- 前端验证：ESLint 0 error（2 条既有 unused-disable warning）、生产构建通过、Vitest 3 项通过。
+- 真实 HTTP 端到端（临时 SQLite，不触碰 Postgres）：live 200、未登录 `/books` 401、注册发 Cookie、创建书籍、搜索列表、archive 聚合、PATCH finished 补时间戳，均通过；临时数据已删除。
+- 遗留（已记入 `docs/P1_BACKLOG.md`）：书籍创建/编辑 UI、加载更多/分页、封面存储、Capture/Circulation 仍为演示数据。
+
+## 2026-12-04 · V3.0 前端接管与阶段0
+
+- 前端正式定为 MARGIN V3.0 定稿版：`marginFront/app` 已迁入唯一目录 `apps/web`；旧 `marginFront` 残留、旧 `apps/web` 原型、`.archive/.sites/.tmp`、根 `node_modules`、`.venv`、`visualcharacter/generated v2` 已清理。
+- 修复 pnpm 不可用：全局安装 `pnpm@11.25.0`（D:\nodenpm\npm_global）；`pnpm dev:web` → http://localhost:3000 返回 200。
+- 阶段0 收尾：新增 `ErrorBoundary` 防白屏；新增 Vitest 冒烟测试 3 项；`lint` 0 error、`build` 通过；**未改任何视觉/CSS**。
+- 锁定决策：对话模型 `deepseek-flash`（V4.1-Flash）；嵌入 OpenAI `text-embedding-3-small`（DeepSeek 无 embeddings）；认证 P0 为邮箱/手机号 + 密码。
+- P1 与延后优化清单见 `docs/P1_BACKLOG.md`。
+- 下一阶段：阶段1 数据地基（模型 + Alembic 迁移 + 认证 + user_id 隔离 + 前端 API client + CORS 3000）。
+
+### 2026-12-04 · 阶段1 数据地基（首轮完成）
+
+- 后端新增核心模型：User / AuthSession / Book / Fragment / ReadingLog / Connection / HomeBatch / Conversation / Message / UserMemory / ReportSnapshot；统一 `user_id`，UUID 主键，UTC 时间。
+- 认证：邮箱或手机号 + 密码（scrypt KDF）、会话令牌仅存 SHA-256 哈希、HttpOnly + SameSite=Lax Cookie；接口 `/api/v1/auth/register|login|logout|me`。
+- Alembic 新增迁移 `64d080ab898b_core_archive_schema`（down_revision `20261111_0001`）；Postgres 离线 SQL 编译通过；**尚未在真实 Postgres 实跑**（Docker daemon 未启动）。
+- 测试：新增 SQLite 集成测试 9 项，后端总计 13 项通过；Ruff 通过。
+- 前端：新增 `src/lib/api.ts`（fetch + Cookie + 统一错误）；Vite `/api` 代理到 8000；Nginx `/api/` 反代到 `api:8000` 使 Cookie 同源；`VITE_API_BASE_URL` 默认改 `/api/v1`；CORS 增加 `http://localhost:3000`。
+- 验证：前端 build / lint（0 error）/ test（3）通过；后端 Ruff + pytest（13）通过。
+- 暂缓：EmbeddingChunk / Integration / ImportJob / ExternalRecordMap 表在阶段5/7 引入；登录注册 UI 未接（避免改视觉，阶段2 接入）。
+- Git：首次提交 `0b019fa`（`feat: initialize MARGIN V3.0 web app and core API`，194 文件，仅 apps/services/CI/scripts 等可展示代码）。PRD/README/STATUS/CODEX/docs/visualcharacter 等个人内容由 `.git/info/exclude` 排除，未提交。
+- Git 远程：已推送 `main` 到 https://github.com/ayanam1re111/KippyLeafie ；因直连 GitHub reset，已设置 git 全局代理 `http(s).proxy=http://127.0.0.1:7897`。
+
+---
+（以下为历史记录）
+
+## 历史阶段
+
+M0、M1 已完成。
+
+## 总体状态
+
+| 项目 | 状态 | 说明 |
+|---|---|---|
+| PRD 分析 | 已完成 | PRD V1.0 已作为需求基线 |
+| 架构决策 | 已完成 | 模块化单体、FastAPI、React、PostgreSQL + pgvector |
+| 仓库初始化 | 已完成 | Git `main` 分支、基础规范、文档与 ADR 已建立 |
+| 前端骨架 | 已完成 | React、TypeScript、Vite、路由与 Query 基础入口 |
+| 后端骨架 | 已完成 | FastAPI 工厂、配置、数据库连接、存活与就绪检查 |
+| 数据库环境 | 已完成 | PostgreSQL 17 + pgvector、Alembic 初始迁移与持久卷均已实跑验证 |
+| 自动化测试 | 已完成 | ESLint、Vitest、构建、Ruff、Pytest 与配置检查通过 |
+| CI | 已完成 | GitHub Actions 包含 Web、API 与 Compose 三个 Job |
+| M1 视觉与主要页面 | 已完成 | 角色规范、设计 Token、响应式 AppShell、首页、书架及四个一级页面结构已完成 |
+
+## 已完成记录
+
+- 2026-11-11：完整阅读并分析 `KippyLeafie_PRD.docx`。
+- 2026-11-11：确认认证、同步、Kippy 资产、AI Provider 与 WeRead MCP 的默认技术方向。
+- 2026-11-11：确认参考图仅作为后续视觉方向，本轮不复刻页面或生成角色素材。
+- 2026-11-11：完成本机开发环境盘点。
+- 2026-11-11：初始化 Git 仓库，建立基础规范、架构说明、视觉参考边界与 ADR。
+- 2026-11-11：将 Git 默认分支切换为 `main`。
+- 2026-11-11：建立 React + TypeScript + Vite 前端骨架和无正式视觉的 M0 状态页。
+- 2026-11-11：建立 FastAPI 模块化入口、配置层、数据库连接与健康检查。
+- 2026-11-11：建立 Docker Compose、PostgreSQL + pgvector、Alembic 迁移、容器健康检查与本地启动脚本。
+- 2026-11-11：Docker Compose 配置校验通过，Python 与迁移脚本语法检查通过。
+- 2026-11-11：完成 README、开发/测试脚本、pnpm 锁文件和 GitHub Actions CI。
+- 2026-11-11：前端 ESLint、Vitest 1 项测试和生产构建通过。
+- 2026-11-11：后端 Ruff 和 Pytest 3 项测试通过。
+- 2026-11-11：Compose 配置和 CI YAML 解析通过。
+- 2026-11-11：Docker Desktop 的 WSL 发行版处于 Stopped，后台启动未成功；未虚报容器端到端通过。
+- 2026-11-12：定位 Docker Desktop 4.72 的陈旧 AF_UNIX reparse point 故障；以可回滚改名方式隔离 `Docker/run` 和 `docker-secrets-engine` 运行目录，未执行恢复出厂设置。
+- 2026-11-12：Docker Desktop 引擎恢复，完成 `docker compose up --build -d`。
+- 2026-11-12：允许 pnpm 在容器内执行 `esbuild` 安装脚本，并新增 `.dockerignore`，避免本机 `node_modules` 覆盖 Linux 容器依赖。
+- 2026-11-12：修复 API 对逗号分隔 CORS 环境变量的解析，并增加对应回归测试。
+- 2026-11-12：修复 Web 容器健康检查的 IPv4 回环地址；Web、API、PostgreSQL 三个容器全部 Healthy。
+- 2026-11-12：确认 Web 返回 200，API live/ready 正常，pgvector 已启用，Alembic 版本为 `20261111_0001`。
+- 2026-11-12：新增 `CODEX.md`，约定项目文件、缓存、构建产物和容器数据能放 D 盘时优先放 D 盘。
+- 2026-11-12：用户完成 M0 页面验收，同意进入 M1。
+- 2026-11-12：审计 `visualcharacter/`：确认 5 张原创 Kippy 原图和 10 张二创视觉参考，建立素材分级、发布边界与命名规范。
+- 2026-11-12：建立 Kippy Character Bible v0.1、M1 页面信息架构和设计 Token/公共组件视觉规范。
+- 2026-11-12：将 pnpm store、cache、state 固定到 D 盘项目目录，避免项目依赖缓存继续写入 C 盘。
+- 2026-11-12：完成响应式 AppShell、六个一级区域和 M1 二级路由；桌面侧栏、平板图标栏和手机底部导航已实机检查。
+- 2026-11-13：再次以可回滚改名方式隔离 Docker Desktop 4.72 自动生成的陈旧 AF_UNIX 运行目录，Docker Engine 恢复；未删除用户数据或恢复出厂设置。
+- 2026-11-13：完成 M1 首页代表性视觉，使用用户原创基础 Kippy 原图裁切，不使用第三方参考角色。
+- 2026-11-13：完成书架页阅读状态切换、演示数据搜索、进度、空状态和响应式网格。
+- 2026-11-13：完成随记、Kippy AI、阅读报告和设置四个一级页面的可浏览结构。
+- 2026-11-13：完成桌面端和 390×844 手机端浏览器验证；六个一级页面均无横向溢出。
+- 2026-11-13：重建 Web/API 容器，M1 前端进入实际 Docker 交付版本。
+- 2026-11-13：M1 最终验收通过：Web 返回 200，API live/ready 正常，Web/API/PostgreSQL 三个容器均 Healthy，pgvector `0.8.7`，Alembic `20261111_0001`。
+
+## 当前任务清单
+
+- [x] 初始化 Git 仓库与基础规范。
+- [x] 建立 React + TypeScript + Vite 前端骨架。
+- [x] 建立 FastAPI 模块化后端骨架。
+- [x] 建立 PostgreSQL + pgvector 与 Docker Compose。
+- [x] 增加前后端健康检查和基础测试。
+- [x] 增加环境变量模板、CI 和开发脚本。
+- [x] 完善 README 与架构说明。
+- [x] 执行代码、测试和配置验证并记录结果。
+- [x] 执行 `docker compose up --build -d` 端到端验证。
+- [x] 审计并分级 Kippy 原创母版与二创视觉参考。
+- [x] 建立 Kippy Character Bible v0.1。
+- [x] 固定 M1 页面信息架构与路由。
+- [x] 建立 M1 视觉变量和公共组件规范。
+- [x] 实现响应式 AppShell、一级导航和页面路由。
+- [x] 完成首页代表性视觉。
+- [x] 完成书架代表性视觉与 M1 本地筛选交互。
+- [x] 完成随记、Kippy AI、阅读报告和设置的可浏览结构。
+- [x] 完成 M1 桌面端与手机端响应式检查。
+- [x] 重建 Docker 交付版本并完成最终验收。
+
+## M1 明确不包含
+
+- 真实用户认证业务。
+- 书籍、进度、随记和设置的真实持久化。
+- Agent、RAG、OCR 与微信读书 MCP 接入。
+- 真实模型 API Key 或个人阅读数据配置。
+- 未经用户确认的新 Kippy 动作、服装或表情二创。
+
+## 已知非阻塞项
+
+- Kippy 透明背景 Web 素材因图像生成服务额度限制暂未生成；首页采用原创母版的非破坏性 CSS 裁切，母版未修改。
+- Docker Desktop 4.72 在本机可能再次生成无法访问的 Windows AF_UNIX 运行目录；建议在 M1 验收后单独安排升级验证，当前不影响项目容器运行。
+
+## 验证结果
+
+| 检查 | 结果 |
+|---|---|
+| ESLint | 通过 |
+| Vitest | 3 项通过 |
+| TypeScript + Vite 生产构建 | 通过 |
+| Ruff | 通过 |
+| Pytest | 4 项通过 |
+| Docker Compose 配置 | 通过 |
+| GitHub Actions YAML | 通过 |
+| Docker 容器端到端启动 | 通过，Web/API/PostgreSQL 均 Healthy |
+| Web 页面 | `http://localhost:5173` 返回 200 |
+| API 健康检查 | live/ready 均返回 `status=ok` |
+| PostgreSQL 扩展与迁移 | pgvector 已启用；Alembic `20261111_0001` |
+
+## 下一检查点
+
+等待用户验收 M1。验收后进入 M2：数据模型、认证基线、书籍 CRUD、阅读进度与书摘/笔记持久化；不会提前接入 Agent 或自行扩展 PRD。
+
+## 2026-11-19 · M1.1 视觉方向调整进行中
+
+- 已连接并检查 Figma 文件 `KippyLeafieYUI`，同步了桌面端和移动端的 Kippy 资源节点。
+- 曾将 7 张用户提供的古早日系网页/海报参考图归档至 `docs/visual-reference/ancient-jp-web/`（已于 2026-12-19 按 K 要求删除）。
+- 已确认视觉硬约束：Kippy 原始脸部、左眼眼袋、头顶毛发、蜡笔线条不改；仅改变服装、姿态、道具和场景装饰。
+- 已建立 5 张原始表情的页面分工，后续不再只使用基础版：基础、哈欠、坏笑、跑动委屈、眼镜均需进入对应页面/状态。
+- 当前前端 TypeScript、ESLint、生产构建通过；Vitest 在受限环境启动 worker 超时，待 Docker/本机环境复测。
+- 下一步：重做页面视觉 token（像素/杂志边框、贴纸、装饰密度）并将五种原始表情接入首页、随记、报告、Kippy AI 和状态组件。
+
+### 本轮补充
+
+- 已将 5 张原始 Kippy 表情复制为 Web 资产并接入页面：基础版、哈欠版、坏笑版、跑动委屈版、眼镜版。
+- 用户已明确：不能改脸；后续二创只允许服装、肢体动作、道具和场景变化。
+- 用户提供的古早个人主页/日系海报参考已归档；视觉重构尚未完成，当前先完成资产归档和角色分工，避免继续产出不符合要求的冬季毛衣形象。
+- 本轮生成的“换装草稿”不作为最终资产，待按原图严格编辑后再决定是否进入 `apps/web/src/assets/kippy/generated/`。
+- 已根据用户反馈清理第一张候选：移除外围爱心、樱桃、蝴蝶结等装饰，只保留 Kippy、服装和书；等待确认后再进入 Web 页面。
+- 已检索 Pinterest 相关 Rilakkuma/复古贴纸构图参考；仅提炼服装、姿态、道具和拼贴语法，不直接复制角色素材。Pinterest 官方 collage 支持从 Pin 或上传图片制作 cutout，但项目仍以原创 Kippy 资产为准。
+- 已完成并保存多张经过确认方向的 Kippy 候选：`candidate-01-sailor-reading-clean.png`、`candidate-02-bucket-hat-pencil.png`、`candidate-03-festival-smirk.png`、`candidate-04-taiyaki-yawn.png`、`candidate-05-glasses-mint-runny-nose-clean.png`、`candidate-06-sleep-cap-blanket.png`。
+- 已按用户最新反馈修正眼镜版：薄荷绿落肩衣、减少褶皱、鼻涕使用蜡笔线条；已按跑动委屈版完成蓝色波点睡帽+被窝状态。
+- 已修正鲷鱼烧版脚部：删除多余脚，改为一只站立、一只翘脚，并归档为 `candidate-04-taiyaki-yawn-raised-foot.png`。
+- 已归档用户新增的 3 张形象参考为 `candidate-07-glasses-magnifier-books.jpg`、`candidate-08-headphones-desk.jpg`、`candidate-09-pink-cardigan-bookbag.jpg`，并建立完整目录 `visualcharacter/generated/README.md`。
+
+## 2026-12-08 · 本地后端一键启动脚本
+
+- 新增 `scripts/dev-backend.ps1`：从 `.env` 读取 POSTGRES_USER/PASSWORD/DB/PORT 拼出 localhost 数据库地址，若 `kippyleafie-postgres-1` 容器未运行则自动 `docker start`（找不到容器时回退 `docker compose up -d postgres`），随后在 `services/api` 启动 `uvicorn app.main:app --reload`。
+- 用法：项目根目录执行 `.\scripts\dev-backend.ps1`；前端仍用 `pnpm dev:web`（Vite :3000，/api 代理到 :8000）。
+- 验证：脚本实测启动成功，`/api/v1/health/live` 与 `/api/v1/health/ready` 均返回 200（ready 含数据库连通检查）；验证后已停止测试进程，8000 端口已释放。
+- 未改动 `.env`、后端与前端业务代码。
+
+## 2026-12-08 · 新增书籍面板改版 + 按书名补全资料
+
+- 封面操作改为三个按钮：抓取封面 / 使用默认封面 / 上传封面。
+  - 使用默认封面会显示当前主题的 3 个卡纸色块，可任选；不选则走「随机（跟随主题）」。
+  - 选色后提交时把虚拟封面栅格化为 PNG 并通过 `/covers/upload` 持久化；随机与抓取失败仍回退书架虚拟封面。
+- 删除「页数」「语言」字段；ISBN 与「状态」同行，ISBN 下方新增提示语（中英）：填写 ISBN 可匹配到对应版本的封面，更准确。
+- 书名输入停顿 700ms 后自动调用新增的 `POST /api/v1/books/lookup`（豆瓣搜索取作者、详情页取简介），仅填充空字段或上一次自动填充的值，不覆盖用户输入。
+- 查询未命中时弹出与面板同风格的提示框，内含作者/简介输入框，可「填入表单」或「稍后填写」。
+- 提交时若用户未选择任何封面，仍按 ISBN → 书名自动抓取真实封面，失败回退虚拟封面（按 K 确认）。
+- 已知限制：同名书可能匹配到别的版本（如「酸面团」命中另一本同名书），自动填充仅在字段为空时发生，用户可修改；英文书名在豆瓣建议接口常查不到，会走后端 404 → 弹窗手动填写。
+- 涉及文件：
+  - `services/api/app/services/covers.py`（新增 `_douban_suggest`、`_douban_subject_details`、`lookup_book_metadata`）
+  - `services/api/app/api/v1/schemas.py`（BookLookupRequest/Response）
+  - `services/api/app/api/v1/routes/books.py`（POST /books/lookup）
+  - `apps/web/src/lib/api.ts`、`apps/web/src/lib/virtualCover.ts`
+  - `apps/web/src/components/bookshelf/AddBookOverlay.tsx`
+  - `apps/web/src/lib/i18n.tsx`、`apps/web/src/styles/home.css`
+- 验证：
+  - 后端 Ruff 通过；Pytest 57 项通过。
+  - 前端 tsc -b、ESLint（0 warning）、Vitest 3 项、pnpm build 均通过。
+  - 接口实测：登录 demo 账号后 `POST /books/lookup {"title":"人间失格"}` 返回作者「太宰治」与简介；未命中返回 404。
+  - 验证用后端进程已停止，8000 端口已释放；未执行任何 git 写操作。
+
+## 2026-12-08 · 添加书籍回车防误提交 + 资料补全引导 + Archive 列表可滚动
+
+- 添加书籍面板：
+  - 表单增加 keydown 拦截：单行输入框（书名/作者/ISBN）内按回车不再触发表单提交，避免输入书名时误提交；多行简介仍正常换行，提交仅走按钮；中文输入法组词回车不拦截。
+  - 书名输入框下方新增常驻提示（中英）：中文「输入书名后，会自动补全作者与简介。」英文 “Type a title — the author and summary fill in automatically.”，让自动补全功能可被发现。
+- Archive（View all）页：
+  - 删除左侧分类筛选列表（`CATEGORIES`、`.archive-categories` 标记与样式、`archive.cat_*` / `archive.cat_aria` i18n 键一并移除）。
+  - 列表不再截断为前 10 本（去掉 `slice(0, 10)`），列表区域改为 `top: 23.8%` / `bottom: 6.5%` 的纵向滚动区（细滚动条），所有书籍均可滚动查看；左边界对齐标题（`left: 6.07%`），填补原分类列空位。
+- 涉及文件：
+  - `apps/web/src/components/bookshelf/AddBookOverlay.tsx`
+  - `apps/web/src/pages/Archive.tsx`
+  - `apps/web/src/styles/spec.css`
+  - `apps/web/src/lib/i18n.tsx`
+- 验证：前端 tsc -b、ESLint（0 warning）、Vitest 3 项、pnpm build 均通过（打包 chunk 体积警告为既有问题）。未执行任何 git 写操作。
+
+## 2026-12-08 · 开卷详情信息精简 + 状态下拉框风格化 + 删除书籍
+
+- 开卷详情（书架点开书的书页浮层，`OpenBookOverlay`）：
+  - 删除「页数」信息项，「阅读日期」改为「加入日期」（数据仍取书籍 `created_at`）。
+  - 删除封面下方「封面图版 / {no}」文字说明；相应 `openbook.pages` / `openbook.cover_plate` i18n 键与 CSS 选择器一并清理。
+  - 左页页脚新增「删除书籍」入口：点击后原地展开「确定删除这本书吗？删除 / 取消」，调用 `DELETE /api/v1/books/{id}`；删除成功后关闭浮层并刷新书架列表，失败显示提示。
+- 添加书籍面板：
+  - 「状态」由原生 `<select>` 改为与页面同风格的自定义下拉（纸色面板、等宽字体、细滚动条风格阴影），支持点击外部/Esc 关闭、方向键外的键盘 Enter 激活。
+  - ISBN、简介的占位提示按作者字段的样式加「（可选）」；ISBN 下方提示改为「填写 ISBN 有助于抓取当前书籍版本的封面。」（删掉“选填。”前缀）。
+- 涉及文件：
+  - `apps/web/src/components/bookshelf/OpenBookOverlay.tsx`
+  - `apps/web/src/pages/Bookshelf.tsx`
+  - `apps/web/src/components/bookshelf/AddBookOverlay.tsx`
+  - `apps/web/src/styles/spec.css`、`apps/web/src/styles/home.css`
+  - `apps/web/src/lib/i18n.tsx`
+- 验证：前端 tsc -b、ESLint（0 warning）、Vitest 3 项、pnpm build 均通过（打包 chunk 体积警告为既有问题）。未执行任何 git 写操作。
+
+## 2026-12-08 · 删除书籍按钮视觉隔离
+
+- 开卷浮层左页页脚的「删除书籍」改为带细边框、浅底、等宽小字的大写按钮样式（确认态的「删除 / 取消」同款），与页脚静态展示文字（衬线斜体）明显区分，并与其他页脚内容加大间距。
+- 仅改样式：`apps/web/src/styles/spec.css`。pnpm build 通过。
+
+## 2026-12-13 · 首页小票排版（文字下移、行距放松）
+
+- `paintTagFront` 重排小票正面：顶部留白 64u→84u，并在空间富余时按剩余空间最多再下移 40u，文字不再贴着小票上沿。
+- 标题行距 46u→56u（两行书名不再叠字）；作者分隔线、订单区段落间距微增（26u→28u、30u→32u）。
+- 书摘行距改为自适应：空间不足时先收紧行距，极端长文本再裁末尾并加省略号，保证合计/条码区不被顶出票面。
+- 涉及文件：`apps/web/src/three/cardTexture.ts`
+- 验证：前端 tsc -b、ESLint（0 warning）、Vitest 3 项、pnpm build 均通过。未执行任何 git 写操作。
+
+## 2026-12-13 · 书摘替换为真实原文（去除自造句子）
+
+- 依据 K 的要求，将书摘类内容全部替换为所引书目中可核实的真实原文（逐本对照出版社摘录 / Google Books / 作者官网 / archive.org 等，非引语农场）；个人 Margin 笔记、Reflection、Thought 等自写内容保持不动，书目范围不变。
+- 匿名/预览数据 `apps/web/src/data/fragments.ts`：40 条 `previewFragments` 的正文全部换为核实原文（如 The Creative Act、Invisible Cities、Bluets、The Book of Disquiet、The Rings of Saturn、Meditations、Stoner 等），批注/类型/日期/标签/关联保持不变。
+- 顺带修正书中著录错误：Le Guin《On Writing》→《Steering the Craft》；《Night Walks》作者 Wordsworth → Charles Dickens；`TheMargins of Philosophy` → `The Margins of Philosophy`。
+- 演示账号数据 `services/api/scripts/seed_demo.py`：6 条 highlight 摘录改为真实原文的忠实中译（创作的艺术 / 如何无所事事 / 观察的艺术 / 酸面团 / 惶然录 / 观看之道），其中两条标题随之调整（「语境是一种选择」→「质疑何为高效」，「天生未完成」→「只做梦的一生」）；其余 3 条 highlight（迷路指南 / 看不见的城市 / 人间失格）本即为真实译句，保留。
+- 线上演示库采用定向 UPDATE（按 demo 用户 + 旧摘录匹配更新 `excerpt_text` / `title`），未重跑 seed，保留用户自行添加的书籍与笔记。
+- 涉及文件：
+  - `apps/web/src/data/fragments.ts`
+  - `services/api/scripts/seed_demo.py`
+- 验证：前端 tsc -b、ESLint（0 warning）、Vitest 3 项、pnpm build 均通过；后端 ruff check（app scripts）、pytest 59 项均通过；演示库 9 条 highlight 已核准为真实摘录。未执行任何 git 写操作。
+
+## 2026-12-13 · 笔记 / 书摘删除入口（Capture + Circulation）
+
+- 背景：后端 `DELETE /api/v1/fragments/{id}`（软删除 `deleted_at`）与前端 `fragmentsApi.remove` 早已存在，但没有任何界面调用，用户找不到删除入口。
+- 范围（按 K 的确认）：只为「Capture 最近捕获详情」和「Circulation 票据详情」增加删除入口；首页 3D 小票详情不加；未登录时的静态预览数据不显示删除。
+- 交互：详情浮层内出现「删除片段」按钮，点击后原地展开「确定删除这个片段吗？删除 / 取消」，确认后调用软删除接口；成功后关闭浮层并从当前列表移除，失败则在浮层内提示重试。样式沿用详情页按钮语汇，危险操作仅红色 hover/边框，不改变既有版式。
+- 实现：
+  - `FragmentDetail` 新增可选 `onDelete`，仅传入时渲染删除按钮（Capture 传入，Home 不传，行为不变）。
+  - `ArchiveFragmentDetail` 新增可选 `onDelete`，仅 Circulation 已登录时传入；删除后同步从 `deckFragments` 和 `deckConnections` 中移除该片段。
+  - 新增 i18n：`detail.delete*`（中英）。
+- 涉及文件：
+  - `apps/web/src/components/FragmentDetail.tsx`
+  - `apps/web/src/components/archive/ArchiveFragmentDetail.tsx`
+  - `apps/web/src/pages/Capture.tsx`
+  - `apps/web/src/pages/Circulation.tsx`
+  - `apps/web/src/lib/i18n.tsx`
+  - `apps/web/src/styles/home.css`
+- 验证：前端 tsc -b、ESLint（0 warning）、Vitest 3 项、pnpm build 均通过；后端删除接口已有 pytest 覆盖（`test_delete_is_soft_and_hides_fragment`）。未执行任何 git 写操作。
+
+## 2026-12-13 · AI 嵌入全局方案（仅方案）+ 关闭本地环境
+
+- 与 K 对齐「嵌入 AI」目标为全局蓝图 + 分阶段路线（语义向量检索 → 全局上下文助手 → 功能级 AI），方案已在对话中给出，本轮未改任何代码。
+- 现状确认：`compose.yaml` 已使用 `pgvector/pgvector:pg17`；P1 已锁定 pgvector 为唯一向量存储；现有 MARGIN AI 检索为关键词计数，待升级。
+- 本地环境已关闭：停止 Vite（:3000）与 uvicorn（:8000，含 reload 子进程），`docker stop kippyleafie-postgres-1`；端口已释放。
+
+## 2026-12-15 · 状态同步（STATUS 更新至最新）
+
+- 核对最近已完成项均已落地：书摘替换为真实原文（`apps/web/src/data/fragments.ts` + `services/api/scripts/seed_demo.py`）、Capture / Circulation 笔记与书摘删除入口（`FragmentDetail` / `ArchiveFragmentDetail` 可选 `onDelete`）、AI 嵌入全局方案（仅方案，未改代码）。
+- 更新顶部「最后更新」为 2026-12-15，并重写「当前阶段（最新）」摘要，纳入书封抓取、配色主题、V3.5 改版、删除入口、真实书摘与 AI 嵌入待实施状态。
+- 本地环境保持关闭：复核 3000 / 8000 端口已释放，`kippyleafie-postgres-1` 为 Exited (0)；此前两条后台任务失败通知均为主动终止进程导致的收尾，非故障。
+- 本轮仅更新 `STATUS.md`，未改动代码，未执行任何 git 写操作。

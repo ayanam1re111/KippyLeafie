@@ -1,10 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import MarginNav from '../components/MarginNav';
 import { reportsApi, type ApiReport, type ApiReportSourceRef } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useI18n } from '../lib/i18n';
 import '../styles/reports.css';
+
+const KIND_KEYS: Record<string, string> = {
+  highlight: 'kind.highlight',
+  note: 'kind.note',
+  reflection: 'kind.reflection',
+  thought: 'kind.thought',
+};
 
 type Period = 'month' | 'year';
 
@@ -42,9 +49,12 @@ export default function Reports() {
   const [loading, setLoading] = useState(status === 'loading');
   const [error, setError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [generateError, setGenerateError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
 
   const key = useMemo(() => periodKey(period, offset), [period, offset]);
+  const keyRef = useRef(key);
+  keyRef.current = key;
 
   useEffect(() => {
     document.title = `${t('reports.title')} — MARGIN / REPORTS`;
@@ -78,15 +88,23 @@ export default function Reports() {
     };
   }, [status, period, key, version, t]);
 
+  useEffect(() => {
+    setGenerateError(null);
+  }, [period, offset]);
+
   const generate = useCallback(async () => {
     if (generating) return;
+    const targetPeriod = period;
+    const targetKey = key;
     setGenerating(true);
-    setError(null);
+    setGenerateError(null);
     try {
-      const response = await reportsApi.generate(period, key);
-      setReport(response);
+      const response = await reportsApi.generate(targetPeriod, targetKey);
+      if (keyRef.current === targetKey) setReport(response);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('reports.error'));
+      if (keyRef.current === targetKey) {
+        setGenerateError(err instanceof Error ? err.message : t('reports.error'));
+      }
     } finally {
       setGenerating(false);
     }
@@ -95,6 +113,8 @@ export default function Reports() {
   const openSource = (source: ApiReportSourceRef) => {
     if (source.fragment_id) {
       navigate(`/circulation?focus=${source.fragment_id}`);
+    } else if (source.book_id) {
+      navigate(`/book/${source.book_id}`);
     }
   };
 
@@ -122,6 +142,7 @@ export default function Reports() {
               <button
                 type="button"
                 className={period === 'month' ? 'is-active' : ''}
+                aria-pressed={period === 'month'}
                 onClick={() => { setPeriod('month'); setOffset(0); }}
               >
                 {t('reports.month')}
@@ -129,6 +150,7 @@ export default function Reports() {
               <button
                 type="button"
                 className={period === 'year' ? 'is-active' : ''}
+                aria-pressed={period === 'year'}
                 onClick={() => { setPeriod('year'); setOffset(0); }}
               >
                 {t('reports.year')}
@@ -161,6 +183,9 @@ export default function Reports() {
               </button>
             )}
           </div>
+          {generateError && (
+            <p className="reports-generate-error" role="alert">{generateError}</p>
+          )}
         </header>
 
         {status !== 'authenticated' && status !== 'loading' ? (
@@ -221,7 +246,7 @@ export default function Reports() {
             <div className="reports-columns">
               <section className="reports-panel">
                 <h2>{t('reports.timeline')}</h2>
-                <ul className="reports-timeline">
+                <ul className="reports-timeline" aria-label={t('reports.timeline')}>
                   {metrics.timeline.map((point) => (
                     <li key={point.label}>
                       <span className="reports-timeline-label">{point.label}</span>
@@ -238,24 +263,17 @@ export default function Reports() {
 
               <section className="reports-panel">
                 <h2>{t('reports.by_kind')}</h2>
-                <ul className="reports-kinds">
-                  {Object.entries(metrics.fragments_by_kind).map(([kind, count]) => (
-                    <li key={kind}>
-                      <span>{kind}</span>
-                      <strong>{count}</strong>
-                    </li>
-                  ))}
-                </ul>
-
-                <h2>{t('reports.tags')}</h2>
-                {metrics.tag_distribution.length > 0 ? (
-                  <ul className="reports-tags">
-                    {metrics.tag_distribution.slice(0, 12).map((tag) => (
-                      <li key={tag.tag}>
-                        <span>{tag.tag}</span>
-                        <strong>{tag.count}</strong>
-                      </li>
-                    ))}
+                {Object.keys(metrics.fragments_by_kind).length > 0 ? (
+                  <ul className="reports-kinds">
+                    {Object.entries(metrics.fragments_by_kind).map(([kind, count]) => {
+                      const kindKey = KIND_KEYS[kind];
+                      return (
+                        <li key={kind}>
+                          <span>{kindKey ? t(kindKey) : kind}</span>
+                          <strong>{count}</strong>
+                        </li>
+                      );
+                    })}
                   </ul>
                 ) : (
                   <p className="reports-note">{t('reports.none')}</p>
@@ -281,7 +299,7 @@ export default function Reports() {
                               key={`${source.label}-${sourceIndex}`}
                               type="button"
                               onClick={() => openSource(source)}
-                              disabled={!source.fragment_id}
+                              disabled={!source.fragment_id && !source.book_id}
                             >
                               {source.label}
                             </button>

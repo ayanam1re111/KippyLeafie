@@ -3,6 +3,7 @@ from sqlalchemy import String, cast, or_, select
 
 from app.api.v1.deps import CurrentUser, SessionDep
 from app.api.v1.schemas import SearchFragmentHit, SearchResponse
+from app.api.v1.utils import like_pattern
 from app.db.models import Book, Fragment
 
 router = APIRouter(prefix="/search", tags=["search"])
@@ -17,8 +18,10 @@ def global_search(
     limit: int = Query(default=20, ge=1, le=50),
 ) -> SearchResponse:
     query = q.strip()
+    if not query:
+        return SearchResponse(query="", books=[], fragments=[])
     wanted = {item.strip() for item in types.split(",") if item.strip()}
-    pattern = f"%{query}%"
+    pattern = like_pattern(query)
 
     books = []
     fragments = []
@@ -30,9 +33,9 @@ def global_search(
                 .where(
                     Book.user_id == user.id,
                     or_(
-                        Book.title.ilike(pattern),
-                        Book.author.ilike(pattern),
-                        Book.isbn.ilike(pattern),
+                        Book.title.ilike(pattern, escape="\\"),
+                        Book.author.ilike(pattern, escape="\\"),
+                        Book.isbn.ilike(pattern, escape="\\"),
                     ),
                 )
                 .order_by(Book.updated_at.desc())
@@ -48,10 +51,10 @@ def global_search(
                     Fragment.user_id == user.id,
                     Fragment.deleted_at.is_(None),
                     or_(
-                        Fragment.title.ilike(pattern),
-                        Fragment.excerpt_text.ilike(pattern),
-                        Fragment.content_text.ilike(pattern),
-                        cast(Fragment.tags, String).ilike(pattern),
+                        Fragment.title.ilike(pattern, escape="\\"),
+                        Fragment.excerpt_text.ilike(pattern, escape="\\"),
+                        Fragment.content_text.ilike(pattern, escape="\\"),
+                        cast(Fragment.tags, String).ilike(pattern, escape="\\"),
                     ),
                 )
                 .order_by(Fragment.updated_at.desc())

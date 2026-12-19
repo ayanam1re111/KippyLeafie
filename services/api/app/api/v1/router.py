@@ -5,6 +5,7 @@ from app.api.v1.routes import (
     auth,
     books,
     connections,
+    covers,
     deck,
     fragments,
     health,
@@ -28,3 +29,4 @@ api_router.include_router(search.router)
 api_router.include_router(reading.router)
 api_router.include_router(reports.router)
 api_router.include_router(agent.router)
+api_router.include_router(covers.router)
