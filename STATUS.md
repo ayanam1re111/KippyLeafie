@@ -1,10 +1,15 @@
-# KippyLeafie 项目状态
+# MARGIN 项目状态
 
-最后更新：2026-12-19
+最后更新：2026-12-20
 
 ## 当前阶段（最新）
 
 阶段4–7 完成并经历多轮增强：核心归档闭环（书籍/书摘/笔记/阅读记录/连接/重逢批次）、MARGIN AI 持久化会话与 SSE 流式+引用、Reports/Search/Settings、全站 EN/中文即时切换均已打通；后续完成真实书封抓取（豆瓣→当当→上传→虚拟封面回退）、配色主题系统（4 预设 + 自定义 4 色）、V3.5 视觉改版（YINMIN BLUE + 虚拟书封 + Thought Deck）、笔记/书摘删除入口，以及全部书摘替换为可核实的真实原文。2026-12-19 完成 **V3.6 质量/可玩性/视觉增强**（后端正确性与测试、详情弹层可访问性与关联线索、Capture 笔记模式与草稿修复、书架/档案/书详情闭环、Thought Deck 深链/视图/定位/空态、Search/Reports/Settings/Nav 修复与细节打磨），并按 K 反馈完成删减与体验修正（参考图删除、Archive 搜索栏避让标题、书详情移除阅读记录、Reports 移除标签、Capture 仅留 Excerpt/Thought、Thought Deck Connect 点击修复与分步引导、移除排序切换并明确焦点定位按钮文案）。AI 对话需在服务端配置 `KIPPY_LLM_API_KEY` 才能回答（未配置时界面明确提示、不伪造回复）。AI 嵌入全局方案已给出、尚未实施（pgvector 语义检索 → 全局上下文助手 → 功能级 AI）。WeRead 本轮按 K 决策跳过，手动录入仍完整可用。**回滚基线**：V3.6 开始前的完整目录已打包为 `D:\KippyLeafie-baseline-20261219.tar.gz`，且 git 暂存区保留了前一版可展示文件；本轮未执行任何 git 写操作。本地开发环境当前已关闭（Vite / uvicorn / Postgres 容器均已停止）。
+
+## 2026-12-20 · 文档去 Kippy 化清理
+
+- 按 K 要求将产品名统一为 **MARGIN**，从所有说明文档中移除旧品牌与角色形象叙事：README、CODEX、PRD、STATUS、architecture、ADR、m1 设计/信息架构、reference-design、测试报告、V3.7 notes 及 visualcharacter 说明均已清理；删除 `docs/kippy-character-bible.md` 及 `visualcharacter/` 旧角色素材目录。
+- 保留的旧字符串仅限实际代码/运行所需的技术标识：项目路径 `D:\KippyLeafie`、env `KIPPY_*`、数据库用户/库名 `kippy`/`kippyleafie`、容器名 `kippyleafie-*`、包名 `@kippyleafie/web`、Git 远端 URL、回滚基线文件名；如需连带改名需单独做代码级重构。
 
 ## 2026-12-19 · V3.7 体验与视觉优化（分支 `claude/v3.7-experience-polish`，`main` 未改动）
 
@@ -23,9 +28,11 @@
 
 **验证结果（本轮）**：`tsc -b` 通过、ESLint 0 问题、Vitest 12 项通过（原 3 项）、`vite build` 通过；后端 `pytest` 72 项通过、`ruff` 通过（后端未改动）；E2E smoke 22/22 通过（Chromium headless，390×844 与 1440×900）。
 
+**本地应用复核（2026-12-20）**：补丁在本地分支 `claude/v3.7-experience-polish` 上 `git am` 干净应用（提交 `d99b340`），`git apply --check` 预先通过；本地复跑 `tsc -b`、ESLint（0 问题）、Vitest 12 项、`vite build` 均通过；后端 Ruff 通过、pytest 72 项通过；本地服务未启动，E2E smoke 本轮未在本地复跑（沿用上游 22/22 结果）。`main` 仍停在 `bfb1578`。
+
 **待 K 确认（均为 PRD 之外的增量）**：① 手机底部 Tab Bar；② `/` 搜索快捷键；③ Capture 保存后「FILED 小票」确认与保留模式/书；④ 首页真实数据副标题与详情「时间胶囊」行；⑤ 字体自托管（`'IBM Plex Mono'` 与 `'Bodoni Moda'` 在仓库里实际映射到 Bricolage / Playfair 文件的历史命名未动，仅补充了真实的 IBM Plex Mono 400/600）。
 
-**未做 / 已知**：没有 Kippy 角色素材（仓库内无 `visualcharacter/`），故未绘制角色，「可玩性」通过交互与文案体现；Home chunk 仍约 912KB（性能项见 P1）；桌面端首页/各页桌面布局基本保持原样；中文界面的手机端未逐页截图复核。
+**未做 / 已知**：MARGIN 不使用拟人吉祥物或角色 IP，「可玩性」通过交互与文案体现；Home chunk 仍约 912KB（性能项见 P1）；桌面端首页/各页桌面布局基本保持原样；中文界面的手机端未逐页截图复核。
 
 **回滚**：所有改动都在分支 `claude/v3.7-experience-polish`，`main` 未改动；回滚 = 不合并该分支，或 `git revert` 其合并提交。
 
@@ -200,7 +207,7 @@
 - 全站 i18n 接线：Home、FragmentDetail、ArchiveFragmentDetail、Bookshelf、Archive、BookArchive、Capture、Circulation、MarginAI、Reports、Search、Settings、Auth、MarginNav、OpenBookOverlay、`library.ts` 书架标签（状态/页数/未知作者/加入档案）均走字典。
 - 验证：前端 ESLint 0 error 0 warning（已清理 2 条旧 unused-disable）、`tsc + vite build` 通过、Vitest 3 项通过。
 - 保持现有视觉结构/类名不变，仅新增页面与所需样式；表单/弹层文案改为可翻译文本。
-- Git：提交 `3905566 feat: complete archive loops, MARGIN AI, reports and i18n`，已推送 `origin/main`。未提交内容：`.env`、真实 Key、PRD/STATUS/docs/visualcharacter 等（由 `.gitignore` 与 `.git/info/exclude` 排除）。
+- Git：提交 `3905566 feat: complete archive loops, MARGIN AI, reports and i18n`，已推送 `origin/main`。未提交内容：`.env`、真实 Key、PRD/STATUS/docs 等（由 `.gitignore` 与 `.git/info/exclude` 排除）。
 
 ## 2026-12-05 · 阶段3 记录闭环（后端 + Capture）
 
@@ -244,7 +251,7 @@
 
 ## 2026-12-04 · V3.0 前端接管与阶段0
 
-- 前端正式定为 MARGIN V3.0 定稿版：`marginFront/app` 已迁入唯一目录 `apps/web`；旧 `marginFront` 残留、旧 `apps/web` 原型、`.archive/.sites/.tmp`、根 `node_modules`、`.venv`、`visualcharacter/generated v2` 已清理。
+- 前端正式定为 MARGIN V3.0 定稿版：`marginFront/app` 已迁入唯一目录 `apps/web`；旧 `marginFront` 残留、旧 `apps/web` 原型、`.archive/.sites/.tmp`、根 `node_modules`、`.venv` 已清理。
 - 修复 pnpm 不可用：全局安装 `pnpm@11.25.0`（D:\nodenpm\npm_global）；`pnpm dev:web` → http://localhost:3000 返回 200。
 - 阶段0 收尾：新增 `ErrorBoundary` 防白屏；新增 Vitest 冒烟测试 3 项；`lint` 0 error、`build` 通过；**未改任何视觉/CSS**。
 - 锁定决策：对话模型 `deepseek-flash`（V4.1-Flash）；嵌入 OpenAI `text-embedding-3-small`（DeepSeek 无 embeddings）；认证 P0 为邮箱/手机号 + 密码。
@@ -260,7 +267,7 @@
 - 前端：新增 `src/lib/api.ts`（fetch + Cookie + 统一错误）；Vite `/api` 代理到 8000；Nginx `/api/` 反代到 `api:8000` 使 Cookie 同源；`VITE_API_BASE_URL` 默认改 `/api/v1`；CORS 增加 `http://localhost:3000`。
 - 验证：前端 build / lint（0 error）/ test（3）通过；后端 Ruff + pytest（13）通过。
 - 暂缓：EmbeddingChunk / Integration / ImportJob / ExternalRecordMap 表在阶段5/7 引入；登录注册 UI 未接（避免改视觉，阶段2 接入）。
-- Git：首次提交 `0b019fa`（`feat: initialize MARGIN V3.0 web app and core API`，194 文件，仅 apps/services/CI/scripts 等可展示代码）。PRD/README/STATUS/CODEX/docs/visualcharacter 等个人内容由 `.git/info/exclude` 排除，未提交。
+- Git：首次提交 `0b019fa`（`feat: initialize MARGIN V3.0 web app and core API`，194 文件，仅 apps/services/CI/scripts 等可展示代码）。PRD/README/STATUS/CODEX/docs 等个人内容由 `.git/info/exclude` 排除，未提交。
 - Git 远程：已推送 `main` 到 https://github.com/ayanam1re111/KippyLeafie ；因直连 GitHub reset，已设置 git 全局代理 `http(s).proxy=http://127.0.0.1:7897`。
 
 ---
@@ -282,13 +289,13 @@ M0、M1 已完成。
 | 数据库环境 | 已完成 | PostgreSQL 17 + pgvector、Alembic 初始迁移与持久卷均已实跑验证 |
 | 自动化测试 | 已完成 | ESLint、Vitest、构建、Ruff、Pytest 与配置检查通过 |
 | CI | 已完成 | GitHub Actions 包含 Web、API 与 Compose 三个 Job |
-| M1 视觉与主要页面 | 已完成 | 角色规范、设计 Token、响应式 AppShell、首页、书架及四个一级页面结构已完成 |
+| M1 视觉与主要页面 | 已完成 | 设计 Token、响应式 AppShell、首页、书架及四个一级页面结构已完成 |
 
 ## 已完成记录
 
-- 2026-11-11：完整阅读并分析 `KippyLeafie_PRD.docx`。
-- 2026-11-11：确认认证、同步、Kippy 资产、AI Provider 与 WeRead MCP 的默认技术方向。
-- 2026-11-11：确认参考图仅作为后续视觉方向，本轮不复刻页面或生成角色素材。
+- 2026-11-11：完整阅读并分析产品 PRD。
+- 2026-11-11：确认认证、同步、AI Provider 与 WeRead MCP 的默认技术方向。
+- 2026-11-11：确认参考图仅作为后续视觉方向，本轮不复刻页面。
 - 2026-11-11：完成本机开发环境盘点。
 - 2026-11-11：初始化 Git 仓库，建立基础规范、架构说明、视觉参考边界与 ADR。
 - 2026-11-11：将 Git 默认分支切换为 `main`。
@@ -309,14 +316,13 @@ M0、M1 已完成。
 - 2026-11-12：确认 Web 返回 200，API live/ready 正常，pgvector 已启用，Alembic 版本为 `20261111_0001`。
 - 2026-11-12：新增 `CODEX.md`，约定项目文件、缓存、构建产物和容器数据能放 D 盘时优先放 D 盘。
 - 2026-11-12：用户完成 M0 页面验收，同意进入 M1。
-- 2026-11-12：审计 `visualcharacter/`：确认 5 张原创 Kippy 原图和 10 张二创视觉参考，建立素材分级、发布边界与命名规范。
-- 2026-11-12：建立 Kippy Character Bible v0.1、M1 页面信息架构和设计 Token/公共组件视觉规范。
+- 2026-11-12：建立 M1 页面信息架构和设计 Token/公共组件视觉规范。
 - 2026-11-12：将 pnpm store、cache、state 固定到 D 盘项目目录，避免项目依赖缓存继续写入 C 盘。
 - 2026-11-12：完成响应式 AppShell、六个一级区域和 M1 二级路由；桌面侧栏、平板图标栏和手机底部导航已实机检查。
 - 2026-11-13：再次以可回滚改名方式隔离 Docker Desktop 4.72 自动生成的陈旧 AF_UNIX 运行目录，Docker Engine 恢复；未删除用户数据或恢复出厂设置。
-- 2026-11-13：完成 M1 首页代表性视觉，使用用户原创基础 Kippy 原图裁切，不使用第三方参考角色。
+- 2026-11-13：完成 M1 首页代表性视觉（该版本视觉已被后续 V3.5/V3.7 改版取代）。
 - 2026-11-13：完成书架页阅读状态切换、演示数据搜索、进度、空状态和响应式网格。
-- 2026-11-13：完成随记、Kippy AI、阅读报告和设置四个一级页面的可浏览结构。
+- 2026-11-13：完成随记、MARGIN AI、阅读报告和设置四个一级页面的可浏览结构。
 - 2026-11-13：完成桌面端和 390×844 手机端浏览器验证；六个一级页面均无横向溢出。
 - 2026-11-13：重建 Web/API 容器，M1 前端进入实际 Docker 交付版本。
 - 2026-11-13：M1 最终验收通过：Web 返回 200，API live/ready 正常，Web/API/PostgreSQL 三个容器均 Healthy，pgvector `0.8.7`，Alembic `20261111_0001`。
@@ -332,14 +338,12 @@ M0、M1 已完成。
 - [x] 完善 README 与架构说明。
 - [x] 执行代码、测试和配置验证并记录结果。
 - [x] 执行 `docker compose up --build -d` 端到端验证。
-- [x] 审计并分级 Kippy 原创母版与二创视觉参考。
-- [x] 建立 Kippy Character Bible v0.1。
 - [x] 固定 M1 页面信息架构与路由。
 - [x] 建立 M1 视觉变量和公共组件规范。
 - [x] 实现响应式 AppShell、一级导航和页面路由。
 - [x] 完成首页代表性视觉。
 - [x] 完成书架代表性视觉与 M1 本地筛选交互。
-- [x] 完成随记、Kippy AI、阅读报告和设置的可浏览结构。
+- [x] 完成随记、MARGIN AI、阅读报告和设置的可浏览结构。
 - [x] 完成 M1 桌面端与手机端响应式检查。
 - [x] 重建 Docker 交付版本并完成最终验收。
 
@@ -349,11 +353,9 @@ M0、M1 已完成。
 - 书籍、进度、随记和设置的真实持久化。
 - Agent、RAG、OCR 与微信读书 MCP 接入。
 - 真实模型 API Key 或个人阅读数据配置。
-- 未经用户确认的新 Kippy 动作、服装或表情二创。
 
 ## 已知非阻塞项
 
-- Kippy 透明背景 Web 素材因图像生成服务额度限制暂未生成；首页采用原创母版的非破坏性 CSS 裁切，母版未修改。
 - Docker Desktop 4.72 在本机可能再次生成无法访问的 Windows AF_UNIX 运行目录；建议在 M1 验收后单独安排升级验证，当前不影响项目容器运行。
 
 ## 验证结果
@@ -376,27 +378,11 @@ M0、M1 已完成。
 
 等待用户验收 M1。验收后进入 M2：数据模型、认证基线、书籍 CRUD、阅读进度与书摘/笔记持久化；不会提前接入 Agent 或自行扩展 PRD。
 
-## 2026-11-19 · M1.1 视觉方向调整进行中
+## 2026-11-19 · M1.1 视觉方向调整（历史记录）
 
-- 已连接并检查 Figma 文件 `KippyLeafieYUI`，同步了桌面端和移动端的 Kippy 资源节点。
-- 曾将 7 张用户提供的古早日系网页/海报参考图归档至 `docs/visual-reference/ancient-jp-web/`（已于 2026-12-19 按 K 要求删除）。
-- 已确认视觉硬约束：Kippy 原始脸部、左眼眼袋、头顶毛发、蜡笔线条不改；仅改变服装、姿态、道具和场景装饰。
-- 已建立 5 张原始表情的页面分工，后续不再只使用基础版：基础、哈欠、坏笑、跑动委屈、眼镜均需进入对应页面/状态。
-- 当前前端 TypeScript、ESLint、生产构建通过；Vitest 在受限环境启动 worker 超时，待 Docker/本机环境复测。
-- 下一步：重做页面视觉 token（像素/杂志边框、贴纸、装饰密度）并将五种原始表情接入首页、随记、报告、Kippy AI 和状态组件。
-
-### 本轮补充
-
-- 已将 5 张原始 Kippy 表情复制为 Web 资产并接入页面：基础版、哈欠版、坏笑版、跑动委屈版、眼镜版。
-- 用户已明确：不能改脸；后续二创只允许服装、肢体动作、道具和场景变化。
-- 用户提供的古早个人主页/日系海报参考已归档；视觉重构尚未完成，当前先完成资产归档和角色分工，避免继续产出不符合要求的冬季毛衣形象。
-- 本轮生成的“换装草稿”不作为最终资产，待按原图严格编辑后再决定是否进入 `apps/web/src/assets/kippy/generated/`。
-- 已根据用户反馈清理第一张候选：移除外围爱心、樱桃、蝴蝶结等装饰，只保留 Kippy、服装和书；等待确认后再进入 Web 页面。
-- 已检索 Pinterest 相关 Rilakkuma/复古贴纸构图参考；仅提炼服装、姿态、道具和拼贴语法，不直接复制角色素材。Pinterest 官方 collage 支持从 Pin 或上传图片制作 cutout，但项目仍以原创 Kippy 资产为准。
-- 已完成并保存多张经过确认方向的 Kippy 候选：`candidate-01-sailor-reading-clean.png`、`candidate-02-bucket-hat-pencil.png`、`candidate-03-festival-smirk.png`、`candidate-04-taiyaki-yawn.png`、`candidate-05-glasses-mint-runny-nose-clean.png`、`candidate-06-sleep-cap-blanket.png`。
-- 已按用户最新反馈修正眼镜版：薄荷绿落肩衣、减少褶皱、鼻涕使用蜡笔线条；已按跑动委屈版完成蓝色波点睡帽+被窝状态。
-- 已修正鲷鱼烧版脚部：删除多余脚，改为一只站立、一只翘脚，并归档为 `candidate-04-taiyaki-yawn-raised-foot.png`。
-- 已归档用户新增的 3 张形象参考为 `candidate-07-glasses-magnifier-books.jpg`、`candidate-08-headphones-desk.jpg`、`candidate-09-pink-cardigan-bookbag.jpg`，并建立完整目录 `visualcharacter/generated/README.md`。
+- 早期 M1.1 的拟人角色视觉探索已废弃，不再属于 MARGIN 产品范围；当前视觉以 `apps/web` 与 V3.5/V3.7 视觉改版为准。
+- 曾归档的古早日系网页/海报参考图已于 2026-12-19 按 K 要求删除。
+- 当前前端 TypeScript、ESLint、生产构建通过；Vitest 在受限环境启动 worker 超时的问题后续已恢复并在 V3.6/V3.7 验证通过。
 
 ## 2026-12-08 · 本地后端一键启动脚本
 

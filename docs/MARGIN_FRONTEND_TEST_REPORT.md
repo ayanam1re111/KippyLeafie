@@ -30,7 +30,7 @@ The CSS includes explicit layouts for 1440, 1024, 820, 768 and 390 px widths:
 - Bookshelf hover lift, draggable books, status filters, click-to-pull detail transition.
 - CSS perspective 3D bookshelf with a `3D / CSS FALLBACK` label and reduced-motion support.
 - Journal entry cards and mood map.
-- Kippy AI prompt chips with source-aware response state.
+- MARGIN AI prompt chips with source-aware response state.
 - Reports stat cards and animated attention bars.
 - Profile settings rows and navigation state.
 

@@ -1,8 +1,8 @@
-# KippyLeafie
+# MARGIN
 
-KippyLeafie 是一个以阅读为入口、以个人思考积累为核心、以 Kippy Agent 为智能交互层的个人阅读与随记空间。
+MARGIN 是一个以阅读为入口、以个人思考归档与重逢为核心的阅读随记空间。
 
-当前仓库已完成 **M1 视觉基线与主要页面结构**。首页、书架、随记、Kippy AI、阅读报告与设置均可响应式浏览；业务数据仍为明确标记的演示内容，尚未接入真实持久化。项目进度见 [`STATUS.md`](STATUS.md)。
+当前仓库已实现核心归档闭环（书籍、书摘、想法、连接、重逢批次）、Thought Deck、MARGIN AI、Reports、Search、Settings 与全站 EN/中文切换；项目进度、验证结果与回滚记录见 [`STATUS.md`](STATUS.md)。
 
 ## 当前技术栈
 
@@ -90,15 +90,14 @@ Set-Location services\api
 ## 目录结构
 
 ```text
-KippyLeafie/
+MARGIN/
 ├─ apps/web/              React Web
 ├─ services/api/          FastAPI 模块化单体
 ├─ docs/                  架构、ADR、信息架构与视觉规范
-├─ visualcharacter/       Kippy 原创母版和仅供参考的风格素材
 ├─ scripts/               Windows 开发脚本
 ├─ compose.yaml           本地容器编排
 ├─ STATUS.md              当前进度和验证记录
-└─ KippyLeafie_PRD.docx   产品需求基线
+└─ MARGIN_PRD_V3.0_CC.md  产品需求基线
 ```
 
 后端后续按照以下方向组织：
@@ -124,10 +123,9 @@ M0 包含工程骨架、数据库、容器、健康检查、基础测试与 CI�
 
 M1 包含：
 
-- Kippy 原创素材分级与 Character Bible v0.1；
 - 设计 Token、页面信息架构与响应式 AppShell；
 - 首页和可交互的演示书架；
-- 随记、Kippy AI、阅读报告和设置的可浏览结构；
+- 随记、MARGIN AI、阅读报告和设置的可浏览结构；
 - 桌面端与 390px 手机端布局验证。
 
 当前仍不包含真实认证、书籍 CRUD 持久化、Agent、RAG、OCR 或微信读书真实接入。
@@ -140,5 +138,5 @@ M1 包含：
 - [`docs/reference-design.md`](docs/reference-design.md)
 - [`docs/m1-information-architecture.md`](docs/m1-information-architecture.md)
 - [`docs/m1-design-system.md`](docs/m1-design-system.md)
-- [`docs/kippy-character-bible.md`](docs/kippy-character-bible.md)
+- [`docs/V3.7_EXPERIENCE_NOTES.md`](docs/V3.7_EXPERIENCE_NOTES.md)
 

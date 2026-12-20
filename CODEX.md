@@ -1,4 +1,4 @@
-# KippyLeafie Codex 协作约束
+# MARGIN Codex 协作约束
 
 ## 存储位置
 

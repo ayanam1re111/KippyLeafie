@@ -1,4 +1,4 @@
-# KippyLeafie M0 架构说明
+# MARGIN M0 架构说明
 
 ## 目标
 
@@ -6,7 +6,7 @@ M0 建立可运行、可测试、可扩展的工程骨架，不实现正式业�
 
 ## 总体结构
 
-KippyLeafie 首版采用模块化单体。React Web 通过 REST API 调用 FastAPI，FastAPI 统一处理身份、权限、业务规则、Agent 工具和外部集成。PostgreSQL 是登录后的云端主数据源，pgvector 与业务数据共用数据库。
+MARGIN 首版采用模块化单体。React Web 通过 REST API 调用 FastAPI，FastAPI 统一处理身份、权限、业务规则、Agent 工具和外部集成。PostgreSQL 是登录后的云端主数据源，pgvector 与业务数据共用数据库。
 
 ```text
 Browser
@@ -55,7 +55,7 @@ API Router -> Application Service -> Domain Rule -> Repository -> Database
 
 ## 与 Java 后端的概念映射
 
-| Java / Spring | KippyLeafie FastAPI |
+| Java / Spring | MARGIN FastAPI |
 |---|---|
 | Controller | API Router |
 | Service | Application Service |
