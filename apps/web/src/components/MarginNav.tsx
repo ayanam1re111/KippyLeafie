@@ -4,12 +4,53 @@ import { useAuth } from '../lib/auth';
 import { useI18n } from '../lib/i18n';
 
 const NAV_ITEMS = [
-  { labelKey: 'nav.drift', path: '/', match: ['/'] },
-  { labelKey: 'nav.bookshelf', path: '/bookshelf', match: ['/bookshelf', '/book', '/archive'] },
-  { labelKey: 'nav.capture', path: '/capture', match: ['/capture', '/circulation'] },
-  { labelKey: 'nav.margin_ai', path: '/margin-ai', match: ['/margin-ai'] },
-  { labelKey: 'nav.reports', path: '/reports', match: ['/reports'] },
+  { labelKey: 'nav.drift', shortKey: 'nav.drift_short', icon: 'drift', path: '/', match: ['/'] },
+  { labelKey: 'nav.bookshelf', shortKey: 'nav.bookshelf_short', icon: 'shelf', path: '/bookshelf', match: ['/bookshelf', '/book', '/archive'] },
+  { labelKey: 'nav.capture', shortKey: 'nav.capture_short', icon: 'capture', path: '/capture', match: ['/capture', '/circulation'] },
+  { labelKey: 'nav.margin_ai', shortKey: 'nav.margin_ai_short', icon: 'ai', path: '/margin-ai', match: ['/margin-ai'] },
+  { labelKey: 'nav.reports', shortKey: 'nav.reports_short', icon: 'reports', path: '/reports', match: ['/reports'] },
 ] as const;
+
+type NavIcon = (typeof NAV_ITEMS)[number]['icon'];
+
+/** Tiny stroke icons for the mobile tab bar (decorative; the label carries the meaning). */
+function TabIcon({ name }: { name: NavIcon }) {
+  const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+  return (
+    <svg viewBox="0 0 24 24" className="spec-tab-icon" aria-hidden="true">
+      {name === 'drift' && (
+        <>
+          <path {...common} d="M3 8h13a3 3 0 1 0-3-3" />
+          <path {...common} d="M3 12h17a3 3 0 1 1-3 3" />
+          <path {...common} d="M3 16h8" />
+        </>
+      )}
+      {name === 'shelf' && (
+        <>
+          <path {...common} d="M4 20V5h4v15M8 20V8h4v12M14 20 17 6l3.4.8L17.6 20.6" />
+          <path {...common} d="M3 20h18" />
+        </>
+      )}
+      {name === 'capture' && (
+        <>
+          <path {...common} d="M5 19l1-4 9.5-9.5a2 2 0 0 1 2.8 2.8L8.8 17.8z" />
+          <path {...common} d="M13.5 7.5l3 3M5 21h14" />
+        </>
+      )}
+      {name === 'ai' && (
+        <>
+          <path {...common} d="M5 5h14v10H11l-4 4v-4H5z" />
+          <path {...common} d="M9 9.5h6" />
+        </>
+      )}
+      {name === 'reports' && (
+        <>
+          <path {...common} d="M5 20V11M10 20V5M15 20v-7M20 20V9" />
+        </>
+      )}
+    </svg>
+  );
+}
 
 export default function MarginNav() {
   const { pathname } = useLocation();
@@ -44,6 +85,20 @@ export default function MarginNav() {
     window.addEventListener('pointerdown', onPointerDown);
     return () => window.removeEventListener('pointerdown', onPointerDown);
   }, []);
+
+  // Press "/" anywhere (outside a text field) to jump to search, like most reading tools.
+  useEffect(() => {
+    const onSlash = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      event.preventDefault();
+      navigate('/search');
+    };
+    window.addEventListener('keydown', onSlash);
+    return () => window.removeEventListener('keydown', onSlash);
+  }, [navigate]);
 
   useEffect(() => {
     if (!isUserMenuOpen) return;
@@ -86,6 +141,7 @@ export default function MarginNav() {
   };
 
   return (
+    <>
     <header className="spec-header">
       <nav className="spec-nav" aria-label={t('nav.main_aria')}>
         <Link className="spec-brand" to="/">{t('nav.brand')}</Link>
@@ -164,5 +220,22 @@ export default function MarginNav() {
         )}
       </div>
     </header>
+    <nav className="spec-tabbar" aria-label={t('nav.main_aria')}>
+      {NAV_ITEMS.map((item) => {
+        const active = isActive(item);
+        return (
+          <Link
+            key={item.labelKey}
+            className={`spec-tab${active ? ' is-active' : ''}`}
+            to={item.path}
+            aria-current={active ? 'page' : undefined}
+          >
+            <TabIcon name={item.icon} />
+            <span>{t(item.shortKey)}</span>
+          </Link>
+        );
+      })}
+    </nav>
+    </>
   );
 }

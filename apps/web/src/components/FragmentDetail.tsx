@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import type { FragmentRecord } from '../data/fragments';
 import { fragmentsApi, type ApiFragment } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useI18n } from '../lib/i18n';
 import { useDialog } from '../lib/useDialog';
+import { ageOf } from '../lib/time';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -25,7 +27,9 @@ export function FragmentDetail({ fragment, pinned, onClose, onTogglePin, onHide,
   const { t } = useI18n();
   const { status } = useAuth();
   const [flipped, setFlipped] = useState(false);
+  const navigate = useNavigate();
   const [showSource, setShowSource] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -60,6 +64,7 @@ export function FragmentDetail({ fragment, pinned, onClose, onTogglePin, onHide,
   useEffect(() => {
     setFlipped(false);
     setShowSource(false);
+    setShowMore(false);
     setConfirmDelete(false);
     setDeleting(false);
     setDeleteError('');
@@ -110,6 +115,23 @@ export function FragmentDetail({ fragment, pinned, onClose, onTogglePin, onHide,
     }
   };
 
+  const age = ageOf(fragment.createdAt);
+  const ageLine = age
+    ? age.unit === 'today' || age.unit === 'yesterday'
+      ? t(`detail.age_${age.unit}`)
+      : t(`detail.age_${age.unit}`, { n: String(age.value) })
+    : '';
+
+  // PRD 3.1: "View source" opens the real Book Archive and lands on this fragment.
+  // Independent thoughts have no book, so they just reveal their own source note.
+  const viewSource = () => {
+    if (fragment.bookId) {
+      navigate(`/book/${encodeURIComponent(fragment.bookId)}?fragment=${encodeURIComponent(fragment.id)}`);
+      return;
+    }
+    setShowSource((current) => !current);
+  };
+
   const relatedCount = relatedStatus === 'loaded' ? related.length : fragment.relatedIds.length;
   const hasAnnotation = Boolean(fragment.annotation.trim());
 
@@ -135,8 +157,9 @@ export function FragmentDetail({ fragment, pinned, onClose, onTogglePin, onHide,
         <button className="detail-close" onClick={requestClose} aria-label={t('detail.close_aria')}>×</button>
         <div className="detail-index">
           <span>{t('detail.kicker')}</span>
-          <span>{fragment.date} / {fragment.locator}</span>
+          <span>{[fragment.date, fragment.locator].filter(Boolean).join(' / ')}</span>
         </div>
+        {ageLine && <p className="detail-age">{ageLine}</p>}
 
         <div className={`detail-sheet ${flipped && canFlip ? 'is-flipped' : ''}`}>
           <div className="detail-sheet-inner">
@@ -145,7 +168,7 @@ export function FragmentDetail({ fragment, pinned, onClose, onTogglePin, onHide,
               <h2 id="fragment-detail-title">{fragment.body}</h2>
               <div className="detail-source-line">
                 <strong>{fragment.book}</strong>
-                <small>{fragment.author} · {fragment.locator}</small>
+                <small>{[fragment.author, fragment.locator].filter(Boolean).join(' · ')}</small>
               </div>
               <div className="detail-tags">{fragment.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
             </article>
@@ -170,7 +193,7 @@ export function FragmentDetail({ fragment, pinned, onClose, onTogglePin, onHide,
         {showSource && (
           <div className="detail-source-panel" role="status">
             <span>{t('detail.source_label')}</span>
-            <strong>{fragment.book} — {fragment.author}</strong>
+            <strong>{fragment.bookId ? `${fragment.book} — ${fragment.author}` : t('detail.source_independent')}</strong>
             <small>
               {t('detail.source_meta', {
                 locator: fragment.locator,
@@ -210,42 +233,61 @@ export function FragmentDetail({ fragment, pinned, onClose, onTogglePin, onHide,
               {flipped ? t('detail.return_quote') : t('detail.turn')} <span>↗</span>
             </button>
           )}
+          <button type="button" onClick={viewSource}>
+            {!fragment.bookId && showSource ? t('detail.close_source') : t('detail.view_source')} <span>↗</span>
+          </button>
           {onFollow && (
             <button type="button" onClick={() => onFollow(fragment.id)}>
               {t('detail.follow')} <span>↗</span>
             </button>
           )}
-          {onTogglePin && (
-            <button onClick={() => onTogglePin(fragment.id)}>{pinned ? t('detail.unpin') : t('detail.pin')}</button>
-          )}
-          <button onClick={() => setShowSource((s) => !s)}>{showSource ? t('detail.close_source') : t('detail.view_source')}</button>
-          {onHide && (
-            <button className="detail-hide-action" onClick={() => onHide(fragment.id)}>{t('detail.hide')}</button>
-          )}
-          {onDelete && (confirmDelete ? (
-            <span className="detail-delete-confirm">
-              <em>{t('detail.delete_confirm')}</em>
-              <button type="button" className="detail-delete-yes" onClick={requestDelete} disabled={deleting}>
-                {deleting ? t('detail.deleting') : t('detail.delete_yes')}
-              </button>
-              <button type="button" onClick={() => setConfirmDelete(false)} disabled={deleting}>
-                {t('detail.delete_cancel')}
-              </button>
-            </span>
-          ) : (
+          {(onTogglePin || onHide || onDelete) && (
             <button
               type="button"
-              className="detail-delete-action"
-              onClick={() => {
-                setConfirmDelete(true);
-                setDeleteError('');
-              }}
+              className="detail-more-toggle"
+              aria-expanded={showMore}
+              aria-controls="detail-more-row"
+              onClick={() => setShowMore((open) => !open)}
             >
-              {t('detail.delete')}
+              {t('detail.more')} <span aria-hidden="true">{showMore ? '−' : '+'}</span>
             </button>
-          ))}
-          {deleteError && <p className="detail-delete-error" role="alert">{deleteError}</p>}
+          )}
         </div>
+        {showMore && (
+          <div className="detail-actions detail-more-row" id="detail-more-row">
+            {onTogglePin && (
+              <button onClick={() => onTogglePin(fragment.id)} aria-pressed={Boolean(pinned)}>
+                {pinned ? t('detail.unpin') : t('detail.pin')}
+              </button>
+            )}
+            {onHide && (
+              <button className="detail-hide-action" onClick={() => onHide(fragment.id)}>{t('detail.hide')}</button>
+            )}
+            {onDelete && (confirmDelete ? (
+              <span className="detail-delete-confirm">
+                <em>{t('detail.delete_confirm')}</em>
+                <button type="button" className="detail-delete-yes" onClick={requestDelete} disabled={deleting}>
+                  {deleting ? t('detail.deleting') : t('detail.delete_yes')}
+                </button>
+                <button type="button" onClick={() => setConfirmDelete(false)} disabled={deleting}>
+                  {t('detail.delete_cancel')}
+                </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="detail-delete-action"
+                onClick={() => {
+                  setConfirmDelete(true);
+                  setDeleteError('');
+                }}
+              >
+                {t('detail.delete')}
+              </button>
+            ))}
+            {deleteError && <p className="detail-delete-error" role="alert">{deleteError}</p>}
+          </div>
+        )}
       </section>
     </div>
   );

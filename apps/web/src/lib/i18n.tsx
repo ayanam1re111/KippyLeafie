@@ -35,6 +35,11 @@ const en: Record<string, string> = {
   'nav.capture': 'CAPTURE',
   'nav.margin_ai': 'MARGIN AI',
   'nav.reports': 'REPORTS',
+  'nav.drift_short': 'DRIFT',
+  'nav.bookshelf_short': 'SHELF',
+  'nav.capture_short': 'CAPTURE',
+  'nav.margin_ai_short': 'AI',
+  'nav.reports_short': 'REPORTS',
   'nav.main_aria': 'Main navigation',
   'nav.search': 'Search the archive',
   'nav.open_profile': 'Open profile settings',
@@ -48,6 +53,14 @@ const en: Record<string, string> = {
   'nav.sign_in_create': 'Sign In / Create Account',
   'nav.skip': 'Skip to content',
 
+  'home.sub_count': '{n} thoughts on the rack',
+  'home.sub_oldest': 'the oldest was written {when}',
+  'time.ago_today': 'today',
+  'time.ago_yesterday': 'yesterday',
+  'time.ago_days': '{n} days ago',
+  'time.ago_weeks': '{n} weeks ago',
+  'time.ago_months': '{n} months ago',
+  'time.ago_years': '{n} years ago',
   'home.hero1': 'Some thoughts',
   'home.hero2': 'find their way back.',
   'home.print_batch': 'PRINT BATCH N°{n} ↻',
@@ -80,6 +93,14 @@ const en: Record<string, string> = {
   'home.footer_2': 'THE BOOK ENDS. THE THOUGHT KEEPS MOVING.',
   'home.footer_3': '© 2026',
 
+  'detail.more': 'More',
+  'detail.source_independent': 'A thought of its own — no book behind it',
+  'detail.age_today': 'You wrote this today.',
+  'detail.age_yesterday': 'You wrote this yesterday.',
+  'detail.age_days': 'You wrote this {n} days ago.',
+  'detail.age_weeks': 'You wrote this {n} weeks ago.',
+  'detail.age_months': 'You wrote this {n} months ago.',
+  'detail.age_years': 'You wrote this {n} years ago.',
   'detail.kicker': 'FRAGMENT DETAIL',
   'detail.origin_thought': 'THOUGHT',
   'detail.origin_excerpt': 'EXCERPT',
@@ -166,6 +187,7 @@ const en: Record<string, string> = {
   'archive.no_match': 'No books match these filters.',
   'archive.showing': 'SHOWING {shown} / {total}',
 
+  'book.back_return': '← Back to where you were',
   'book.back': '← BACK TO ARCHIVE',
   'archive.back_shelf': '← BACK TO BOOKSHELF',
   'book.loading_kicker': 'LOADING',
@@ -196,6 +218,10 @@ const en: Record<string, string> = {
   'book.no_fragments': 'No fragments linked to this book yet.',
   'book.open_in_deck': 'OPEN IN DECK ↗',
 
+  'capture.receipt_filed': 'FILED',
+  'capture.receipt_dismiss': 'Dismiss',
+  'capture.receipt_open': 'See it on the Deck',
+  'capture.add_manually': 'Not here? Add the book manually',
   'capture.hero1': 'Collect',
   'capture.hero2': 'what lingers.',
   'capture.kicker': 'EXCERPTS / THOUGHTS',
@@ -480,6 +506,11 @@ const zh: Record<string, string> = {
   'nav.capture': '拾取',
   'nav.margin_ai': 'MARGIN AI',
   'nav.reports': '报告',
+  'nav.drift_short': '漂流',
+  'nav.bookshelf_short': '书架',
+  'nav.capture_short': '拾取',
+  'nav.margin_ai_short': 'AI',
+  'nav.reports_short': '报告',
   'nav.main_aria': '主导航',
   'nav.search': '搜索档案',
   'nav.open_profile': '打开个人设置',
@@ -493,6 +524,14 @@ const zh: Record<string, string> = {
   'nav.sign_in_create': '登录 / 创建账号',
   'nav.skip': '跳到正文',
 
+  'home.sub_count': '架上挂着 {n} 条想法',
+  'home.sub_oldest': '最早的一条写于{when}',
+  'time.ago_today': '今天',
+  'time.ago_yesterday': '昨天',
+  'time.ago_days': '{n} 天前',
+  'time.ago_weeks': '{n} 周前',
+  'time.ago_months': '{n} 个月前',
+  'time.ago_years': '{n} 年前',
   'home.hero1': '有些念头',
   'home.hero2': '会自己找回来',
   'home.print_batch': '打印批次 N°{n} ↻',
@@ -524,6 +563,14 @@ const zh: Record<string, string> = {
   'home.footer_2': '书会结束，念头继续移动。',
   'home.footer_3': '© 2026',
 
+  'detail.more': '更多',
+  'detail.source_independent': '一条独立的想法，没有对应的书',
+  'detail.age_today': '这是你今天写下的。',
+  'detail.age_yesterday': '这是你昨天写下的。',
+  'detail.age_days': '这是你 {n} 天前写下的。',
+  'detail.age_weeks': '这是你 {n} 周前写下的。',
+  'detail.age_months': '这是你 {n} 个月前写下的。',
+  'detail.age_years': '这是你 {n} 年前写下的。',
   'detail.kicker': '片段详情',
   'detail.origin_thought': '想法',
   'detail.origin_excerpt': '书摘',
@@ -610,6 +657,7 @@ const zh: Record<string, string> = {
   'archive.no_match': '没有符合条件的书。',
   'archive.showing': '显示 {shown} / {total}',
 
+  'book.back_return': '← 回到刚才的位置',
   'book.back': '← 返回档案',
   'archive.back_shelf': '← 返回书架',
   'book.loading_kicker': '加载中',
@@ -640,6 +688,10 @@ const zh: Record<string, string> = {
   'book.no_fragments': '这本书还没有关联片段。',
   'book.open_in_deck': '在卡片面板打开 ↗',
 
+  'capture.receipt_filed': '已归档',
+  'capture.receipt_dismiss': '关闭',
+  'capture.receipt_open': '在 Deck 里看看它',
+  'capture.add_manually': '没有这本书？手动添加',
   'capture.hero1': '收集',
   'capture.hero2': '留下来的一切。',
   'capture.kicker': '摘录 / 念头',
@@ -902,6 +954,9 @@ const zh: Record<string, string> = {
 }
 
 const DICTS: Record<Locale, Record<string, string>> = { en, 'zh-CN': zh }
+
+/** Exposed for the dictionary-parity unit test; not used by the app. */
+export const dictionariesForTest = DICTS
 
 function readStoredLocale(): Locale {
   try {

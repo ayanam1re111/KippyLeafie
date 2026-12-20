@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import MarginNav from '../components/MarginNav'
 import DitherVeil from '../components/DitherVeil/TypedDitherVeil'
@@ -104,6 +104,7 @@ export default function Capture() {
     initialDraft ? 'restored' : '',
   )
   const [detail, setDetail] = useState<ApiFragment | null>(null)
+  const [filed, setFiled] = useState<ApiFragment | null>(null)
 
   const isAuthenticated = authStatus === 'authenticated'
   const isDirty = Boolean(bookId || excerpt || note || page)
@@ -162,6 +163,17 @@ export default function Capture() {
     setSaveMessage(null)
   }
 
+  // After a successful save we only empty the writing fields: the reader is usually
+  // mid-book, so the mode and the linked book stay put for the next quick capture.
+  const resetTextOnly = () => {
+    setExcerpt('')
+    setNote('')
+    setPage('')
+    persistDraft(bookId ? { mode, bookId, excerpt: '', note: '', page: '' } : null)
+    setDraftStatus('')
+    setSaveMessage(null)
+  }
+
   const saveCapture = async () => {
     if (saving) return
     if (!isAuthenticated) {
@@ -186,8 +198,9 @@ export default function Capture() {
       const base = {
         book_id: bookId || null,
       }
+      let created: ApiFragment
       if (mode === 'excerpt') {
-        await fragmentsApi.create({
+        created = await fragmentsApi.create({
           ...base,
           kind: 'highlight',
           excerpt_text: trimmedExcerpt,
@@ -195,13 +208,14 @@ export default function Capture() {
           page: parsePage(page),
         })
       } else {
-        await fragmentsApi.create({
+        created = await fragmentsApi.create({
           ...base,
           kind: 'thought',
           content_text: trimmedNote,
         })
       }
-      clearForm()
+      resetTextOnly()
+      setFiled(created)
       setSaveMessage({ text: t('capture.captured'), kind: 'ok' })
       refreshRecent()
     } catch (err) {
@@ -211,6 +225,13 @@ export default function Capture() {
       })
     } finally {
       setSaving(false)
+    }
+  }
+
+  const onWriteKeyDown = (event: KeyboardEvent<HTMLTextAreaElement | HTMLInputElement>) => {
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault()
+      void saveCapture()
     }
   }
 
@@ -320,6 +341,7 @@ export default function Capture() {
                     id="capture-excerpt"
                     value={excerpt}
                     onChange={(event) => setExcerpt(event.target.value)}
+                    onKeyDown={onWriteKeyDown}
                     placeholder={t('capture.excerpt_ph')}
                   />
                 </div>
@@ -331,6 +353,7 @@ export default function Capture() {
                   id="capture-page"
                   value={page}
                   onChange={(event) => setPage(event.target.value)}
+                  onKeyDown={onWriteKeyDown}
                   placeholder="42"
                 />
               </div>
@@ -345,6 +368,7 @@ export default function Capture() {
               id="capture-note"
               value={note}
               onChange={(event) => setNote(event.target.value)}
+              onKeyDown={onWriteKeyDown}
               placeholder={mode === 'excerpt' ? t('capture.excerpt_note_ph') : t('capture.note_ph')}
             />
           </div>
@@ -368,6 +392,19 @@ export default function Capture() {
               {saving ? t('capture.saving') : t('capture.save')}
             </button>
           </footer>
+          {filed && (
+            <aside className="capture-receipt" role="status" aria-live="polite">
+              <button type="button" className="capture-receipt-close" onClick={() => setFiled(null)} aria-label={t('capture.receipt_dismiss')}>×</button>
+              <p className="capture-receipt-stamp">{t('capture.receipt_filed')}</p>
+              <p className="capture-receipt-text">{truncate(fragmentDisplayText(filed), 70)}</p>
+              <p className="capture-receipt-meta">
+                {formatCaptureDate(filed.created_at)} · {(filed.book_id ? bookById.get(filed.book_id)?.title : undefined) ?? t('capture.independent')}
+              </p>
+              <Link className="capture-receipt-link" to={`/circulation?focus=${encodeURIComponent(filed.id)}`}>
+                {t('capture.receipt_open')} ↗
+              </Link>
+            </aside>
+          )}
         </section>
 
         <aside className="capture-panel capture-book-panel" aria-label={t('capture.aria_bookimport')}>
@@ -392,6 +429,9 @@ export default function Capture() {
             </div>
           ) : (
             <p className="capture-empty-note">{t('capture.no_books')}</p>
+          )}
+          {normalizedQuery && matchingBooks.length === 0 && (
+            <Link className="capture-add-manually" to="/bookshelf?add=1">{t('capture.add_manually')} ↗</Link>
           )}
         </aside>
 
