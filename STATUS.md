@@ -6,6 +6,29 @@
 
 阶段4–7 完成并经历多轮增强：核心归档闭环（书籍/书摘/笔记/阅读记录/连接/重逢批次）、MARGIN AI 持久化会话与 SSE 流式+引用、Reports/Search/Settings、全站 EN/中文即时切换均已打通；后续完成真实书封抓取（豆瓣→当当→上传→虚拟封面回退）、配色主题系统（4 预设 + 自定义 4 色）、V3.5 视觉改版（YINMIN BLUE + 虚拟书封 + Thought Deck）、笔记/书摘删除入口，以及全部书摘替换为可核实的真实原文。2026-12-19 完成 **V3.6 质量/可玩性/视觉增强**（后端正确性与测试、详情弹层可访问性与关联线索、Capture 笔记模式与草稿修复、书架/档案/书详情闭环、Thought Deck 深链/视图/定位/空态、Search/Reports/Settings/Nav 修复与细节打磨），并按 K 反馈完成删减与体验修正（参考图删除、Archive 搜索栏避让标题、书详情移除阅读记录、Reports 移除标签、Capture 仅留 Excerpt/Thought、Thought Deck Connect 点击修复与分步引导、移除排序切换并明确焦点定位按钮文案）。AI 对话需在服务端配置 `KIPPY_LLM_API_KEY` 才能回答（未配置时界面明确提示、不伪造回复）。AI 嵌入全局方案已给出、尚未实施（pgvector 语义检索 → 全局上下文助手 → 功能级 AI）。WeRead 本轮按 K 决策跳过，手动录入仍完整可用。**回滚基线**：V3.6 开始前的完整目录已打包为 `D:\KippyLeafie-baseline-20261219.tar.gz`，且 git 暂存区保留了前一版可展示文件；本轮未执行任何 git 写操作。本地开发环境当前已关闭（Vite / uvicorn / Postgres 容器均已停止）。
 
+## 2026-12-19 · V3.7 体验与视觉优化（分支 `claude/v3.7-experience-polish`，`main` 未改动）
+
+> 范围：只做产品体验、视觉与小功能缺陷修复；**不含任何 AI 功能改动**（MARGIN AI 页仅修布局）。PRD 作为需求基线未修改；以下新增项均为 PRD 之外的增量，等待 K 确认是否保留（见「待 K 确认」）。
+
+- **移动端（最大缺口）**：此前手机上顶栏溢出（MARGIN AI/REPORTS 被截断）、Capture 与 Book/Archive 是被整体缩小的桌面画布、首页标题压住 3D 场景且 Shuffle 被截断。现新增底部 5 项 Tab Bar（带图标，含 iPhone 安全区），顶栏仅留品牌/搜索/头像；Capture 改为单列可滚动表单；Archive/Book 改为正常滚动页；书架改为 3 列封面网格；首页 3D 相机按屏幕宽高比自适应取景（`RackCarousel` 的 `ResponsiveFraming`）。
+- **片段详情（对齐 PRD §3.1）**：主操作收敛为 Turn over / View source / Follow the thread，Pin、Hide、Delete 收入「More」次级行（原来 6 个同级按钮）。**View source 现在真正进入 Book Archive 并定位、高亮该片段**（`/book/:id?fragment=:id`，原来只是展开一行文字）；返回链接回到刚才的位置。无书的独立想法仍展开说明。新增「时间胶囊」行：*你 N 天/周/月/年前写下的*（`lib/time.ts`，纯真实时间戳）。
+- **首页**：标题下新增真实数据副标题（「架上挂着 N 条想法 · 最早的一条写于 X 前」）；标题与副标题同块布局，不再重叠。
+- **Capture**：保存后保留当前模式（Excerpt/Thought）与已选书，仅清空文字（原来每次保存都跳回 Excerpt 并丢书）；`Ctrl/Cmd+Enter` 保存；保存后弹出「小票」式 FILED 确认（含内容摘要、日期、跳转 Deck）；搜书无结果时给出「手动添加」入口（`/bookshelf?add=1` 直接打开添加表单）。
+- **MARGIN AI 页（仅布局）**：参考布局无 header，旧 3 行网格把整块剩余高度给了输入框（桌面输入框占半屏、手机不可用）；改为消息区弹性、输入区贴底；手机单列。未改任何对话/流式/引用逻辑。
+- **Thought Deck**：桌面顶栏加纸色渐变底，导航文字不再压在卡片文字上；连接计数加底；手机上工具栏收紧并隐藏提示行。
+- **全局**：`/` 快捷键跳转搜索；键盘焦点环；`prefers-reduced-motion` 全局降级；选区配色；`viewport-fit=cover`。
+- **字体自托管**：Be Vietnam Pro / Caveat / IBM Plex Mono（400、600）改为本地 woff2（`public/fonts/vendor`，OFL，含许可证文件，约 284KB），移除 `index.html` 里对 Google Fonts / cdnfonts 的运行时依赖（国内网络下慢或被墙，会导致字体回退）。
+- **小缺陷**：详情卡日期行在无页码时多出结尾「 /」「 ·」；新增文案均补齐 EN/中文。
+- **测试**：新增 `lib/time.ts` 单测（修复了「恰好满 2 年算成 1 年」的整年算法错误）、`i18n` 中英词条/占位符一致性测试；新增 `apps/web/e2e/smoke.mjs`（Playwright，22 项检查，含 9 个页面手机端无横向滚动、Capture 保存流、View source 定位流）。
+
+**验证结果（本轮）**：`tsc -b` 通过、ESLint 0 问题、Vitest 12 项通过（原 3 项）、`vite build` 通过；后端 `pytest` 72 项通过、`ruff` 通过（后端未改动）；E2E smoke 22/22 通过（Chromium headless，390×844 与 1440×900）。
+
+**待 K 确认（均为 PRD 之外的增量）**：① 手机底部 Tab Bar；② `/` 搜索快捷键；③ Capture 保存后「FILED 小票」确认与保留模式/书；④ 首页真实数据副标题与详情「时间胶囊」行；⑤ 字体自托管（`'IBM Plex Mono'` 与 `'Bodoni Moda'` 在仓库里实际映射到 Bricolage / Playfair 文件的历史命名未动，仅补充了真实的 IBM Plex Mono 400/600）。
+
+**未做 / 已知**：没有 Kippy 角色素材（仓库内无 `visualcharacter/`），故未绘制角色，「可玩性」通过交互与文案体现；Home chunk 仍约 912KB（性能项见 P1）；桌面端首页/各页桌面布局基本保持原样；中文界面的手机端未逐页截图复核。
+
+**回滚**：所有改动都在分支 `claude/v3.7-experience-polish`，`main` 未改动；回滚 = 不合并该分支，或 `git revert` 其合并提交。
+
 ## 2026-12-19 · V3.6 质量 / 可玩性 / 视觉增强
 
 - **后端正确性与测试**：

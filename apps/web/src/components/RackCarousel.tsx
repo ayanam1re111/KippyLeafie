@@ -354,6 +354,23 @@ function RackRig({ fragments, selectedId, palette, onSelect }: RackCarouselProps
 }
 
 /* ---------------- 场景 ---------------- */
+/**
+ * Keeps the whole rack framed on tall/narrow screens. The vertical FOV is fixed, so on a
+ * phone the horizontal view shrinks and the rack used to be cropped. Back the camera off
+ * as the aspect ratio narrows and lift it a little so the rack sits below the headline.
+ */
+function ResponsiveFraming() {
+  const { camera, size } = useThree();
+  useEffect(() => {
+    const aspect = size.width / Math.max(1, size.height);
+    const k = Math.min(1, Math.max(0.64, aspect / 1.5));
+    camera.position.z = 17.1 / k;
+    camera.position.y = 1.2 + (1 - k) * 4;
+    camera.updateProjectionMatrix();
+  }, [camera, size.width, size.height]);
+  return null;
+}
+
 function RackScene(props: RackCarouselProps) {
   const { gl, scene } = useThree();
 
@@ -407,6 +424,7 @@ function RackScene(props: RackCarouselProps) {
         <shadowMaterial opacity={0.16} color={0x747B85} />
       </mesh>
 
+      <ResponsiveFraming />
       <RackRig {...props} />
     </>
   );

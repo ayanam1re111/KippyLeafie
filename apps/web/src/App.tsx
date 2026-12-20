@@ -15,6 +15,7 @@ import { AuthProvider } from './lib/auth'
 import { LanguageProvider, useI18n } from './lib/i18n'
 import { ThemeProvider } from './lib/theme'
 import './styles/spec.css'
+import './styles/polish.css'
 import Bookshelf from './pages/Bookshelf'
 
 // Start the home chunk immediately instead of waiting for the wildcard route to mount.

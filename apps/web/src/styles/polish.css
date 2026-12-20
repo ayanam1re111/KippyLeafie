@@ -1,0 +1,363 @@
+/* ==========================================================================
+   MARGIN — experience & visual polish layer (V3.7)
+   Loaded last on purpose: it refines the spec layouts without rewriting them.
+   Sections: 1 foundations · 2 nav + mobile tab bar · 3 Home · 4 fragment detail
+             5 Capture · 6 Thought Deck · 7 MARGIN AI layout · 8 Bookshelf/Book
+             9 Reports/Settings/Search/Archive · 10 reduced motion
+   ========================================================================== */
+
+/* Self-hosted fonts (SIL OFL; licences in public/fonts/vendor). Previously these came from
+   Google Fonts / cdnfonts at runtime, which is slow or blocked on some networks and made the
+   typography depend on connectivity. Latin subsets only; CJK falls back to the system CJK face. */
+@font-face { font-family: 'Be Vietnam Pro'; src: url('/fonts/vendor/be-vietnam-pro-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Be Vietnam Pro'; src: url('/fonts/vendor/be-vietnam-pro-latin-500-normal.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Be Vietnam Pro'; src: url('/fonts/vendor/be-vietnam-pro-latin-600-normal.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Be Vietnam Pro'; src: url('/fonts/vendor/be-vietnam-pro-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Be Vietnam Pro'; src: url('/fonts/vendor/be-vietnam-pro-latin-800-normal.woff2') format('woff2'); font-weight: 800; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Caveat'; src: url('/fonts/vendor/caveat-latin-500-normal.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Caveat'; src: url('/fonts/vendor/caveat-latin-600-normal.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'IBM Plex Mono'; src: url('/fonts/vendor/ibm-plex-mono-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'IBM Plex Mono'; src: url('/fonts/vendor/ibm-plex-mono-latin-600-normal.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
+
+/* 1 · foundations ---------------------------------------------------------- */
+:root {
+  --polish-ink: #171615;
+  --polish-line: rgba(23, 22, 21, 0.14);
+  --polish-focus: #2332c8;
+  --tabbar-h: 62px;
+}
+
+::selection { background: #1b2cb4; color: #f2f2f2; }
+
+/* Keyboard users always see where they are (mouse users don't get a ring). */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--polish-focus);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+/* Phones: avoid the 300ms tap delay and the grey tap flash. */
+a, button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+
+/* 2 · nav + mobile tab bar --------------------------------------------------- */
+.spec-tabbar { display: none; }
+
+/* A soft paper band behind the desktop nav so links never print over card text. */
+body .spec-header::before {
+  content: '';
+  position: absolute;
+  inset: -12px -6vw -14px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(242, 242, 242, 0.92) 55%, rgba(242, 242, 242, 0));
+}
+
+@media (max-width: 820px) {
+  body .spec-header {
+    left: 16px;
+    right: 16px;
+    height: 48px;
+  }
+  body .spec-header .spec-nav-items { display: none; }
+  body .spec-header .spec-brand { font-size: 17px; letter-spacing: 0.02em; }
+
+  .spec-tabbar {
+    position: fixed;
+    z-index: 60;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-top: 1px solid var(--polish-line);
+    background: rgba(242, 242, 242, 0.94);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+  .spec-tab {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    color: rgba(23, 22, 21, 0.55);
+    font-family: var(--spec-mono, 'IBM Plex Mono', monospace);
+    font-size: 9.5px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-decoration: none;
+    text-transform: uppercase;
+  }
+  .spec-tab-icon { width: 22px; height: 22px; }
+  .spec-tab.is-active { color: var(--polish-ink); }
+  .spec-tab.is-active::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    left: 28%;
+    right: 28%;
+    height: 2px;
+    background: #1b2cb4;
+  }
+  /* Content must never hide behind the bar. */
+  body .spec-page { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* 3 · Home ------------------------------------------------------------------ */
+/* Headline + the real-data subtitle travel together, so they can never overlap. */
+body .hero-title-block {
+  position: absolute;
+  left: 4.89%;
+  top: 13.45%;
+  max-width: 48%;
+  z-index: 55;
+  pointer-events: none;
+}
+body .hero-title-block .hero-title-text {
+  position: static;
+  max-width: none;
+  pointer-events: auto;
+}
+.hero-sub {
+  margin: 14px 0 0;
+  font-family: var(--spec-mono, 'IBM Plex Mono', monospace);
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  color: rgba(23, 22, 21, 0.62);
+}
+
+@media (max-width: 820px) {
+  body .hero-title-block { left: 20px; top: 68px; max-width: calc(100% - 40px); }
+  body .hero-title-block .hero-title-text {
+    font-size: clamp(32px, 9.6vw, 44px);
+    line-height: 1.02;
+  }
+  .hero-sub { margin-top: 10px; font-size: 11px; }
+  /* the scene fills the screen instead of a 40vh strip */
+  body .drift-field { height: auto; min-height: 0; margin-top: 0; inset: 0; }
+  body .hero-shuffle {
+    left: auto;
+    right: 16px;
+    top: auto;
+    transform: none;
+    bottom: calc(var(--tabbar-h) + 16px + env(safe-area-inset-bottom, 0px));
+    min-height: 44px;
+    font-size: 12px;
+    padding: 12px 18px;
+  }
+}
+
+/* 4 · fragment detail ---------------------------------------------------------- */
+.detail-age {
+  margin: 10px 0 14px;
+  font-family: var(--spec-mono, 'IBM Plex Mono', monospace);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: rgba(23, 22, 21, 0.68);
+}
+.detail-actions .detail-more-toggle {
+  margin-left: auto;
+  border-style: dashed;
+  color: rgba(23, 22, 21, 0.7);
+}
+.detail-actions.detail-more-row {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--polish-line);
+  animation: polish-unfold 180ms ease-out both;
+}
+@keyframes polish-unfold {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 5 · Capture ------------------------------------------------------------------- */
+.capture-receipt {
+  position: absolute;
+  z-index: 5;
+  right: 28px;
+  bottom: 92px;
+  width: 232px;
+  padding: 16px 16px 14px;
+  background: #fbfaf6;
+  color: var(--polish-ink);
+  font-family: var(--spec-mono, 'IBM Plex Mono', monospace);
+  box-shadow: 0 10px 26px rgba(25, 20, 25, 0.18);
+  transform-origin: top center;
+  animation: polish-print 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  /* torn paper edge along the bottom */
+  --tear: radial-gradient(circle at 6px 0, transparent 5px, #000 5.5px);
+  -webkit-mask: var(--tear) bottom / 12px 100% repeat-x, linear-gradient(#000, #000) top / 100% calc(100% - 6px) no-repeat;
+  mask: var(--tear) bottom / 12px 100% repeat-x, linear-gradient(#000, #000) top / 100% calc(100% - 6px) no-repeat;
+}
+@keyframes polish-print {
+  from { clip-path: inset(0 0 100% 0); transform: translateY(-10px); }
+  to { clip-path: inset(0 0 0 0); transform: none; }
+}
+.capture-receipt-stamp {
+  margin: 0 0 8px;
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1.5px solid #1b2cb4;
+  color: #1b2cb4;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  transform: rotate(-4deg);
+  animation: polish-stamp 380ms 380ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes polish-stamp {
+  from { opacity: 0; transform: rotate(-4deg) scale(1.9); }
+  to { opacity: 1; transform: rotate(-4deg) scale(1); }
+}
+.capture-receipt-text { margin: 0 0 8px; font-size: 13px; line-height: 1.5; }
+.capture-receipt-meta { margin: 0 0 10px; font-size: 10.5px; letter-spacing: 0.06em; color: rgba(23, 22, 21, 0.55); }
+.capture-receipt-link { font-size: 11px; letter-spacing: 0.08em; color: #1b2cb4; text-decoration: none; border-bottom: 1px solid currentColor; }
+.capture-receipt-close {
+  position: absolute; top: 4px; right: 6px; width: 28px; height: 28px;
+  border: 0; background: none; font-size: 18px; color: rgba(23, 22, 21, 0.5); cursor: pointer;
+}
+.capture-add-manually {
+  display: inline-block;
+  margin-top: 14px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: #1b2cb4;
+}
+
+@media (max-width: 900px) {
+  body .capture-editor-page { overflow-y: auto; }
+  body .capture-editor-main {
+    width: 100%;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    transform: none;
+    padding: 64px 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .capture-rail { display: none; }
+  body .capture-hero { position: static; width: auto; height: auto; }
+  body .capture-hero h1 { font-size: 40px; }
+  body .capture-hero p { margin-top: 8px; font-size: 12px; }
+  body .capture-hero > span { margin-top: 14px; }
+  body .capture-portrait { display: none; }
+  body .capture-panel { position: static; width: auto; height: auto; padding: 18px 16px 16px; }
+  body .capture-toolbar { position: static; margin-top: 12px; height: auto; flex-wrap: wrap; gap: 12px; }
+  .capture-receipt { position: static; width: auto; margin-top: 14px; }
+  body .capture-title-row,
+  body .capture-book-row,
+  body .capture-excerpt-row,
+  body .capture-page-row,
+  body .capture-note-row { grid-template-columns: 1fr; gap: 8px; }
+  body .capture-note-row { padding-bottom: 16px; }
+  body .capture-recents { position: static; width: auto; height: auto; padding: 8px 0 0; display: block; }
+  body .capture-recents::before { display: none; }
+  body .capture-recents header { display: flex; align-items: baseline; gap: 12px; }
+  body .capture-recent-cards { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 12px; }
+}
+
+/* 6 · Thought Deck ------------------------------------------------------------- */
+body .circ-toolbar-count {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(6px);
+}
+@media (max-width: 820px) {
+  body .circ-toolbar { top: 58px; max-width: calc(100vw - 24px); gap: 6px; }
+  body .circ-toolbar-modes button { padding: 9px 18px; font-size: 12px; }
+  body .circ-toolbar-hint { display: none; }
+  body .circ-toolbar-views { gap: 6px; }
+}
+
+/* 7 · MARGIN AI layout (presentation only — no behaviour change) ------------------ */
+/* The reference chat has no <header>, so the old 3-row grid gave the composer the
+   whole free height. Two rows: messages take the space, composer hugs its content. */
+body .margin-ai-ref-chat { grid-template-rows: minmax(0, 1fr) auto; }
+body .margin-ai-ref-input { align-self: end; }
+
+@media (max-width: 900px) {
+  body .margin-ai-ref-main { padding: 64px 16px 0; display: flex; flex-direction: column; gap: 12px; height: calc(100dvh - var(--tabbar-h)); }
+  body .margin-ai-rail { display: none; }
+  body .margin-ai-sidebar { position: static; width: auto; min-width: 0; }
+  body .margin-ai-sidebar h1 { font-size: 34px; }
+  body .margin-ai-history { max-height: 92px; overflow-y: auto; }
+  body .margin-ai-ref-chat { position: relative; left: auto; right: auto; top: auto; bottom: auto; flex: 1; min-height: 0; }
+  body .margin-ai-ref-input { grid-template-columns: 1fr 44px; padding: 10px 12px; gap: 8px; }
+  body .margin-ai-input-icons { display: none; }
+  body .margin-ai-ref-input textarea { font-size: 18px; height: 46px; }
+}
+
+/* 8a · Bookshelf, Archive and Book pages on phones -------------------------------- */
+@media (max-width: 820px) {
+  /* Shelf: a 3-up grid of covers that scrolls, instead of a cropped desktop shelf. */
+  body .bookshelf-spec-main { height: auto; min-height: 100dvh; overflow: visible; padding: 64px 0 24px; }
+  body .bookshelf-spec-heading { position: static; padding: 8px 20px 14px; flex-direction: column; gap: 12px; pointer-events: auto; }
+  body .bookshelf-spec-heading h1 { font-size: 34px; }
+  body .bookshelf-spec-tools { flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+  body .shelf-stage { position: static; }
+  body .shelf-pole, body .shelf-board { display: none; }
+  body .shelf-row {
+    position: static;
+    height: auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px 12px;
+    padding: 0 20px 16px;
+    margin-bottom: 10px;
+    background: linear-gradient(180deg, #d8dadd, #9da1a7 55%, #6e7279) bottom / calc(100% - 24px) 5px no-repeat;
+  }
+  body .shelf-book { height: auto; }
+  body .shelf-book img { width: 100%; height: auto; }
+
+  /* Archive list + Book detail: real scrolling pages, not scaled canvases. */
+  body .archive-spec-main,
+  body .book-detail-main {
+    width: 100%;
+    height: auto;
+    min-height: 100dvh;
+    transform: none;
+    overflow: visible;
+    padding: 64px 16px 24px;
+  }
+  body .archive-pole { display: none; }
+  body .archive-back, body .archive-heading, body .archive-toolbar, body .archive-list,
+  body .book-detail-back { position: static; width: auto; }
+  body .archive-heading h1 { font-size: 32px; }
+  body .archive-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  body .archive-toolbar-search { flex: 1 1 100%; width: auto; }
+  body .archive-list { max-height: none; overflow: visible; }
+  body .archive-row { grid-template-columns: 34px 44px 1fr; height: auto; min-height: 56px; padding: 6px 0; }
+  body .archive-row time { display: none; }
+  body .book-detail-back { display: inline-block; margin-bottom: 12px; }
+  body .book-detail-layout { overflow: visible; gap: 20px; }
+  body .book-detail-content h1 { font-size: 30px; }
+}
+
+/* 8 · Book Archive: the fragment the reader came for ------------------------------ */
+.book-detail-fragments > li.is-target .book-detail-fragment {
+  background: rgba(27, 44, 180, 0.07);
+  box-shadow: inset 3px 0 0 #1b2cb4;
+  animation: polish-target 2.4s ease-out 1;
+}
+@keyframes polish-target {
+  0%, 25% { background: rgba(27, 44, 180, 0.2); }
+  100% { background: rgba(27, 44, 180, 0.07); }
+}
+
+/* 10 · reduced motion ------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

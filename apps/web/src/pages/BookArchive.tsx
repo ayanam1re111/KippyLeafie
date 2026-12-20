@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import MarginNav from '../components/MarginNav';
 import LibraryEmpty from '../components/LibraryEmpty';
 import { useAuth } from '../lib/auth';
@@ -22,6 +22,10 @@ const STATUS_OPTIONS: Array<[ApiBookStatus, string]> = [
 
 export default function BookArchive() {
   const { slug } = useParams();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // Arriving from "View source" on a fragment: land on that exact record.
+  const targetFragmentId = searchParams.get('fragment');
   const { status } = useAuth();
   const { t } = useI18n();
   const { palette } = useTheme();
@@ -123,6 +127,15 @@ export default function BookArchive() {
     document.title = book ? `${book.title} — MARGIN / BOOK DETAIL` : 'Missing book — MARGIN';
   }, [book]);
 
+  const archiveFragmentCount = archive?.fragments.length ?? 0;
+  useEffect(() => {
+    if (!targetFragmentId || archiveFragmentCount === 0) return;
+    const node = document.querySelector<HTMLElement>(`[data-fragment-id="${CSS.escape(targetFragmentId)}"]`);
+    if (!node) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    node.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+  }, [targetFragmentId, archiveFragmentCount]);
+
   useEffect(() => {
     const setScale = () => {
       document.documentElement.style.setProperty('--page-scale', String(window.innerWidth / 1268));
@@ -182,7 +195,19 @@ export default function BookArchive() {
     <div className="spec-page book-detail-page">
       <MarginNav />
       <main className="book-detail-main">
-        <Link className="book-detail-back" to="/archive">{t('book.back')}</Link>
+        <Link
+          className="book-detail-back"
+          to="/archive"
+          onClick={(event) => {
+            // Came here from a thought? Go back to exactly where the reader was.
+            if (targetFragmentId && window.history.length > 1) {
+              event.preventDefault();
+              navigate(-1);
+            }
+          }}
+        >
+          {targetFragmentId ? t('book.back_return') : t('book.back')}
+        </Link>
 
         <section className="book-detail-layout">
           <figure className="book-detail-cover">
@@ -319,7 +344,11 @@ export default function BookArchive() {
                     const main = excerpt || content || fragment.title || '';
                     const annotation = excerpt && content ? content : '';
                     return (
-                      <li key={fragment.id}>
+                      <li
+                        key={fragment.id}
+                        data-fragment-id={fragment.id}
+                        className={fragment.id === targetFragmentId ? 'is-target' : undefined}
+                      >
                         <Link
                           className="book-detail-fragment"
                           to={`/circulation?focus=${encodeURIComponent(fragment.id)}`}

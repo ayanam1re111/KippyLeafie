@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import MarginNav from '../components/MarginNav';
 import LibraryEmpty from '../components/LibraryEmpty';
 import OpenBookOverlay from '../components/bookshelf/OpenBookOverlay';
@@ -19,7 +19,17 @@ export default function Bookshelf() {
   const { t } = useI18n();
   const { books, total, loading, error, reload } = useLibraryBooks();
   const [openBook, setOpenBook] = useState<ShelfDisplayBook | null>(null);
-  const [adding, setAdding] = useState(false);
+  // `/bookshelf?add=1` opens the add-book form directly (used by Capture's "Add manually").
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [adding, setAdding] = useState(() => searchParams.get('add') === '1');
+  const closeAdding = () => {
+    setAdding(false);
+    if (searchParams.has('add')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('add');
+      setSearchParams(next, { replace: true });
+    }
+  };
 
   useEffect(() => {
     document.title = `${t('shelf.title')} — MARGIN / BOOKSHELF`;
@@ -105,9 +115,9 @@ export default function Bookshelf() {
 
         {adding && (
           <AddBookOverlay
-            onClose={() => setAdding(false)}
+            onClose={closeAdding}
             onCreated={() => {
-              setAdding(false);
+              closeAdding();
               reload();
             }}
           />

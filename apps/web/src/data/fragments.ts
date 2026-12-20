@@ -10,6 +10,10 @@ export type FragmentRecord = {
   book: string;
   author: string;
   date: string;
+  /** ISO timestamp of when the thought was written (absent for static preview data). */
+  createdAt?: string;
+  /** Real book id when the fragment is linked to a book (absent for independent thoughts / previews). */
+  bookId?: string;
   locator: string;
   tags: string[];
   relatedIds: string[];

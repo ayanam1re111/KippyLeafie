@@ -54,6 +54,8 @@ export function toCaptureRecord(
     book: book?.title ?? options.independentLabel ?? 'Independent thought',
     author: book?.author ?? options.authorLabel ?? 'Your archive',
     date: formatCaptureDate(fragment.created_at),
+    createdAt: fragment.created_at,
+    bookId: fragment.book_id ?? undefined,
     locator: fragment.page
       ? `P. ${String(fragment.page).padStart(3, '0')}`
       : fragment.chapter ?? '',

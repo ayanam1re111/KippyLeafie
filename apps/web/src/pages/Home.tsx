@@ -10,6 +10,7 @@ import { useAuth } from '../lib/auth';
 import { toCaptureRecord } from '../lib/fragments';
 import { useI18n } from '../lib/i18n';
 import { useLibraryBooks } from '../lib/library';
+import { ageOf, oldestIso } from '../lib/time';
 import { useTheme } from '../lib/theme';
 import '../styles/home.css';
 
@@ -247,6 +248,20 @@ export default function Home() {
     setSelectedId(null);
   }, []);
 
+  // Real, derived "reunion" subtitle: how many thoughts are hanging and how old the oldest is.
+  const subtitle = useMemo(() => {
+    if (loading || loadError || visibleFragments.length === 0) return '';
+    const parts = [t('home.sub_count', { n: String(visibleFragments.length) })];
+    const oldest = ageOf(oldestIso(visibleFragments.map((fragment) => fragment.createdAt)));
+    if (oldest) {
+      const when = oldest.unit === 'today' || oldest.unit === 'yesterday'
+        ? t(`time.ago_${oldest.unit}`)
+        : t(`time.ago_${oldest.unit}`, { n: String(oldest.value) });
+      parts.push(t('home.sub_oldest', { when }));
+    }
+    return parts.join(' · ');
+  }, [loading, loadError, visibleFragments, t]);
+
   const hiddenCount = useMemo(
     () => new Set([...hiddenIds, ...snoozedIds]).size,
     [hiddenIds, snoozedIds],
@@ -261,9 +276,12 @@ export default function Home() {
 
       <main id="main-content" className="home-main">
         <section className="drift-hero" aria-labelledby="home-title">
-          <h1 id="home-title" className="hero-title-text">
-            {t('home.hero1')}<br />{t('home.hero2')}
-          </h1>
+          <div className="hero-title-block">
+            <h1 id="home-title" className="hero-title-text">
+              {t('home.hero1')}<br />{t('home.hero2')}
+            </h1>
+            {subtitle && <p className="hero-sub" aria-live="polite">{subtitle}</p>}
+          </div>
           <button
             type="button"
             className="hero-shuffle"
