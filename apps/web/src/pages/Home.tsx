@@ -303,6 +303,7 @@ export default function Home() {
             fragments={visibleFragments}
             selectedId={selectedId}
             palette={palette}
+            placeholderText={t('home.receipt_placeholder')}
             onSelect={(f) => openFragment(f.id)}
             fallback={
               <div className="rack-fallback" role="status">

@@ -89,7 +89,7 @@ async function session(viewport) {
     check(`mobile ${path}: no horizontal scroll`, overflow <= 1, `overflow=${overflow}px`);
   }
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
-  check('mobile: tab bar visible with 5 destinations', (await page.locator('.spec-tabbar .spec-tab').count()) === 5 && (await page.locator('.spec-tabbar').isVisible()));
+  check('mobile: tab bar visible with 6 destinations', (await page.locator('.spec-tabbar .spec-tab').count()) === 6 && (await page.locator('.spec-tabbar').isVisible()));
   const shuffle = await page.locator('.hero-shuffle').boundingBox();
   check('mobile home: shuffle button fully on screen', !!shuffle && shuffle.x >= 0 && shuffle.x + shuffle.width <= 390, JSON.stringify(shuffle));
   await page.goto(`${BASE}/margin-ai`, { waitUntil: 'networkidle' });

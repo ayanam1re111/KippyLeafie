@@ -58,7 +58,31 @@ export default function Bookshelf() {
           </div>
         </header>
 
-        {showEmpty ? (
+        <section className="shelf-stage" aria-label={t('shelf.shelf_aria')}>
+          <span className="shelf-pole shelf-pole-left" />
+          <span className="shelf-pole shelf-pole-right" />
+          <span className="shelf-board shelf-board-1" />
+          <span className="shelf-board shelf-board-2" />
+          <span className="shelf-board shelf-board-3" />
+
+          {rows.map((row, rowIndex) => (
+            <div className={`shelf-row shelf-row-${rowIndex + 1}`} key={rowIndex}>
+              {row.map((book) => (
+                <button
+                  key={book.id ?? book.no}
+                  className="shelf-book"
+                  type="button"
+                  onClick={() => setOpenBook(book)}
+                  aria-label={t('shelf.open_aria', { title: book.title })}
+                >
+                  <img src={book.cover} alt={`${book.title} — ${book.author}`} />
+                </button>
+              ))}
+            </div>
+          ))}
+        </section>
+
+        {showEmpty && (
           <div className="library-empty-stage">
             <LibraryEmpty
               kicker={error ? t('shelf.connection_error') : status === 'anonymous' ? t('shelf.not_signed_in') : t('shelf.empty_archive')}
@@ -73,30 +97,6 @@ export default function Bookshelf() {
                 : undefined}
             />
           </div>
-        ) : (
-          <section className="shelf-stage" aria-label={t('shelf.shelf_aria')}>
-            <span className="shelf-pole shelf-pole-left" />
-            <span className="shelf-pole shelf-pole-right" />
-            <span className="shelf-board shelf-board-1" />
-            <span className="shelf-board shelf-board-2" />
-            <span className="shelf-board shelf-board-3" />
-
-            {rows.map((row, rowIndex) => (
-              <div className={`shelf-row shelf-row-${rowIndex + 1}`} key={rowIndex}>
-                {row.map((book) => (
-                  <button
-                    key={book.id ?? book.no}
-                    className="shelf-book"
-                    type="button"
-                    onClick={() => setOpenBook(book)}
-                    aria-label={t('shelf.open_aria', { title: book.title })}
-                  >
-                    <img src={book.cover} alt={`${book.title} — ${book.author}`} />
-                  </button>
-                ))}
-              </div>
-            ))}
-          </section>
         )}
 
         {openBook && (

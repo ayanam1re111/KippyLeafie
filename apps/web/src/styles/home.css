@@ -2289,6 +2289,13 @@ button:focus-visible, a:focus-visible {
   gap: 8px;
 }
 
+.addbook-cover-actions .quiet-action {
+  padding: 9px 12px;
+  min-height: 34px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+
 .addbook-file {
   display: none;
 }
@@ -2323,16 +2330,36 @@ button:focus-visible, a:focus-visible {
   color: var(--spec-ink);
 }
 
-.addbook-swatches {
+.addbook-palette {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.addbook-palette-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.addbook-palette-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--spec-soft);
+}
+
+.addbook-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 28px);
+  gap: 6px;
   align-items: center;
 }
 
 .addbook-swatch {
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 1px solid rgba(17, 17, 17, 0.28);
   cursor: pointer;
@@ -2342,6 +2369,34 @@ button:focus-visible, a:focus-visible {
 .addbook-swatch[aria-pressed='true'] {
   outline: 2px solid var(--spec-ink);
   outline-offset: 2px;
+}
+
+.addbook-swatch-custom {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: conic-gradient(#f5ef7a, #b4e08a, #8fc7e8, #b79ce0, #e89ab8, #f5ef7a);
+}
+
+.addbook-swatch-custom input[type='color'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.addbook-swatch-custom span {
+  position: relative;
+  font-family: var(--mono);
+  font-size: 15px;
+  line-height: 1;
+  color: #111;
+  pointer-events: none;
 }
 
 .addbook-swatch-random {

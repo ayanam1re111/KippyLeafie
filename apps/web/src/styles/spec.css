@@ -266,8 +266,7 @@ textarea {
   font-family: 'Playfair Display', var(--spec-serif);
   font-size: clamp(40px, 3.94vw, 76px);
   font-weight: 700;
-  font-weight: 400;
-  font-style: italic;
+  font-style: normal;
   line-height: 0.95;
   letter-spacing: -0.01em;
 }
@@ -873,9 +872,8 @@ textarea {
 }
 
 .book-detail-content h1 {
-  font-family: 'Playfair Display', var(--spec-serif);
   margin: 34px 0 12px;
-  font-family: var(--spec-mono);
+  font-family: 'Playfair Display', var(--spec-serif);
   font-size: clamp(28px, 2.95vw, 56px);
   font-weight: 700;
   font-style: normal;
@@ -1312,7 +1310,7 @@ textarea {
   font-family: 'Playfair Display', var(--spec-serif);
   font-size: clamp(44px, 4.7vw, 86px);
   font-weight: 700;
-  font-style: italic;
+  font-style: normal;
   line-height: 0.98;
   letter-spacing: -0.025em;
 }
@@ -1503,7 +1501,7 @@ textarea {
   font-family: 'Playfair Display', var(--spec-serif);
   font-size: 64px;
   font-weight: 700;
-  font-style: italic;
+  font-style: normal;
   line-height: .92;
   letter-spacing: -.035em;
 }
@@ -1569,10 +1567,11 @@ textarea {
 }
 
 .capture-panel-head strong {
-  font-family: var(--spec-mono);
+  font-family: var(--sans);
   font-size: 20px;
-  font-weight: 500;
-  letter-spacing: 3px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
 .capture-panel-head button {
@@ -1611,9 +1610,9 @@ textarea {
 .capture-tabs small {
   display: none;
   margin-top: 7px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--spec-mono);
   font-size: 13px;
-  font-style: italic;
+  font-style: normal;
 }
 
 .capture-title-row,
@@ -1634,10 +1633,10 @@ textarea {
 .capture-editor-panel label,
 .capture-book-panel h2,
 .capture-book-panel h3 {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--spec-mono);
   font-size: 19px;
   font-weight: 500;
-  font-style: italic;
+  font-style: normal;
 }
 
 .capture-title-row input,
@@ -1649,7 +1648,7 @@ textarea {
   outline: 0;
   background: transparent;
   color: #171615;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--spec-mono);
   font-size: 21px;
 }
 
@@ -1671,9 +1670,9 @@ textarea {
 
 .capture-book-picker strong {
   display: block;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--spec-mono);
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
 }
 
@@ -1709,7 +1708,7 @@ textarea {
   position: absolute;
   left: 14px;
   top: 6px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--spec-mono);
   font-size: 32px;
 }
 
@@ -1720,7 +1719,7 @@ textarea {
   outline: 0;
   background: transparent;
   color: #171615;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--spec-mono);
   font-size: 19px;
   line-height: 1.45;
   resize: none;
@@ -1778,8 +1777,10 @@ textarea {
   border: 1px solid #171717;
   background: #171717;
   color: #fff;
-  font-weight: 600;
-  letter-spacing: .5px;
+  font-family: var(--sans);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 .capture-save-button:disabled {
@@ -1837,16 +1838,17 @@ textarea {
 }
 
 .capture-import-popover strong { font-family: var(--spec-mono); }
-.capture-import-popover p { font-family: 'Cormorant Garamond', serif; font-size: 17px; }
+.capture-import-popover p { font-family: var(--spec-mono); font-size: 17px; }
 .capture-import-popover button { height: 36px; padding: 0 12px; background: #171717; color: #fff; border: 0; }
 
 .capture-book-panel h2 {
   margin: 0 0 24px;
-  font-family: 'Bodoni Moda', var(--spec-serif);
-  font-size: 30px;
-  font-weight: 600;
-  font-style: italic;
-  letter-spacing: -.02em;
+  font-family: var(--sans);
+  font-size: 20px;
+  font-weight: 700;
+  font-style: normal;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
 .capture-search {
@@ -1911,10 +1913,12 @@ textarea {
   margin: 32px 0 20px;
   padding-top: 26px;
   border-top: 1px solid #D6D1D5;
-  font-family: 'Bodoni Moda', var(--spec-serif);
-  font-size: 29px;
-  font-weight: 600;
-  font-style: italic;
+  font-family: var(--sans);
+  font-size: 16px;
+  font-weight: 700;
+  font-style: normal;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
 .capture-recent-books {
@@ -1942,9 +1946,9 @@ textarea {
 .capture-recent-books span {
   display: block;
   margin-top: 10px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--spec-mono);
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.1;
 }
 
@@ -1968,6 +1972,14 @@ textarea {
   font-size: 14px;
   font-weight: 500;
   line-height: 1.5;
+}
+
+.capture-recents header strong {
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
 .capture-recents header::after {
@@ -2022,10 +2034,10 @@ textarea {
 .capture-recent-card strong {
   display: block;
   margin: 10px 0;
-  font-family: 'Bodoni Moda', var(--spec-serif);
+  font-family: var(--spec-mono);
   font-size: 21px;
-  font-weight: 600;
-  font-style: italic;
+  font-weight: 500;
+  font-style: normal;
 }
 
 /* ==========================================================
@@ -2298,7 +2310,7 @@ textarea {
   font-family: 'Playfair Display', var(--spec-serif);
   font-size: clamp(54px, 5.2vw, 92px);
   font-weight: 700;
-  font-style: italic;
+  font-style: normal;
   line-height: .92;
   letter-spacing: -.025em;
 }
@@ -2740,7 +2752,7 @@ textarea {
   font-family: 'Playfair Display', var(--spec-serif);
   font-size: clamp(46px, 4vw, 72px);
   font-weight: 700;
-  font-style: italic;
+  font-style: normal;
   line-height: .95;
   letter-spacing: -.025em;
 }
@@ -3629,7 +3641,7 @@ textarea {
   font-family: 'Playfair Display', var(--spec-serif);
   font-size: clamp(56px, 5.5vw, 98px);
   font-weight: 700;
-  font-style: italic;
+  font-style: normal;
   line-height: .91;
   letter-spacing: -.03em;
 }
@@ -3939,14 +3951,6 @@ textarea {
 
 
 /* Capture / open-book / home refinements */
-.capture-panel-head strong {
-  font-family: 'Bodoni Moda', var(--spec-serif);
-  font-size: 30px;
-  font-weight: 600;
-  font-style: italic;
-  letter-spacing: -.02em;
-}
-
 .ob-meta-plate {
   width: 58%;
   gap: clamp(18px, 2.2vw, 34px);
@@ -4649,7 +4653,7 @@ textarea {
   font-family: 'Playfair Display', var(--spec-serif);
   font-size: clamp(48px, 4.9vw, 88px);
   font-weight: 700;
-  font-style: italic;
+  font-style: normal;
   line-height: .92;
   letter-spacing: -.03em;
 }
@@ -5365,6 +5369,7 @@ textarea {
 .library-empty-stage {
   position: absolute;
   inset: 0;
+  z-index: 12;
   display: flex;
   align-items: center;
   justify-content: center;

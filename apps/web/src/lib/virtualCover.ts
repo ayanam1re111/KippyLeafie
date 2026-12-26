@@ -1,6 +1,6 @@
 // 排版式虚拟书封：无真实封面时生成一张"杂志刊头"风格的 SVG 数据 URI。
 // 走 data: 字符串而非组件，这样任何 <img src={cover}> 都能直接复用，零侵入。
-import { withAlpha, type Palette, type PaperSpec } from './color';
+import { pickInk, withAlpha, type Palette, type PaperSpec } from './color';
 
 const W = 360;
 const H = 500;
@@ -61,22 +61,33 @@ function truncate(text: string, max: number): string {
   return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : text;
 }
 
+export type VirtualCoverColors = {
+  /** Cover background; falls back to the theme paper. */
+  bg?: string | null;
+  /** Title ink; when only bg is chosen, picks the most readable theme colour. */
+  ink?: string | null;
+};
+
 export function virtualCover(
   title: string,
   palette: Palette,
   author = '',
   index = 0,
   paper?: PaperSpec,
+  colors?: VirtualCoverColors,
 ): string {
   const cleanTitle = (title || 'Untitled').trim();
   const cleanAuthor = (author || '').trim();
   const spec = paper ?? palette.papers[hashString(cleanTitle) % palette.papers.length];
+  const bg = colors?.bg ?? spec.paper;
+  const ink = colors?.ink ?? (colors?.bg ? pickInk(bg, palette.raw) : spec.ink);
+  const custom = Boolean(colors?.bg || colors?.ink);
   const cover = {
-    bg: spec.paper,
-    ink: spec.ink,
-    soft: spec.soft,
+    bg,
+    ink,
+    soft: custom ? withAlpha(ink, 0.6) : spec.soft,
     accent: palette.line,
-    rule: withAlpha(spec.ink, 0.3),
+    rule: withAlpha(ink, 0.3),
   };
 
   const usable = W - PAD * 2;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { booksApi, coversApi, type ApiBookStatus } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { useTheme } from '../../lib/theme';
@@ -11,6 +11,14 @@ const STATUSES: Array<{ value: ApiBookStatus; key: string }> = [
 ];
 
 const LOOKUP_DELAY = 700;
+
+// 虚拟封面可选色盘：浅色纸面、暖色、粉紫、蓝绿与深色，外加原生取色器的完整色彩盘。
+const COVER_COLORS = [
+  '#F5EFE5', '#FFFFFF', '#D8C3AD', '#BFA48F', '#C68B59', '#F0DC84',
+  '#E6A15C', '#D98A94', '#F4B4CF', '#A8556A', '#793F4D', '#595082',
+  '#9692AC', '#B4A0D0', '#2E4C8C', '#5E8CA8', '#B4CCD2', '#74ABA0',
+  '#41644A', '#B1CD5B', '#E3E8EC', '#7A675F', '#1F2A44', '#141414',
+];
 
 /** 把虚拟封面的 SVG data URI 栅格化成 PNG，便于走现有封面上传接口持久化。 */
 function rasterizeCover(dataUrl: string): Promise<string> {
@@ -52,7 +60,9 @@ export default function AddBookOverlay({
   const [coverUrl, setCoverUrl] = useState('');
   const [coverUpload, setCoverUpload] = useState('');
   const [coverMode, setCoverMode] = useState<'none' | 'virtual'>('none');
-  const [paperIndex, setPaperIndex] = useState<number | null>(null);
+  const [coverColor, setCoverColor] = useState<string | null>(null);
+  const [titleColor, setTitleColor] = useState<string | null>(null);
+  const [coverNoticeOpen, setCoverNoticeOpen] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -67,6 +77,9 @@ export default function AddBookOverlay({
   const autoAuthorRef = useRef<string | null>(null);
   const autoDescriptionRef = useRef<string | null>(null);
   const promptedTitleRef = useRef('');
+  const autoCoverTitleRef = useRef('');
+  const autoCoverUrlRef = useRef('');
+  const coverStateRef = useRef({ url: '', upload: '', mode: 'none' as 'none' | 'virtual' });
   const fileRef = useRef<HTMLInputElement>(null);
   const statusRef = useRef<HTMLDivElement>(null);
 
@@ -79,8 +92,16 @@ export default function AddBookOverlay({
   }, [description]);
 
   useEffect(() => {
+    coverStateRef.current = { url: coverUrl, upload: coverUpload, mode: coverMode };
+  }, [coverUrl, coverUpload, coverMode]);
+
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      if (coverNoticeOpen) {
+        setCoverNoticeOpen(false);
+        return;
+      }
       if (statusOpen) {
         setStatusOpen(false);
         return;
@@ -93,7 +114,7 @@ export default function AddBookOverlay({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, lookupOpen, statusOpen]);
+  }, [coverNoticeOpen, onClose, lookupOpen, statusOpen]);
 
   useEffect(() => {
     if (!statusOpen) return;
@@ -124,6 +145,14 @@ export default function AddBookOverlay({
           ) {
             autoAuthorRef.current = found.author;
             setAuthor(found.author);
+          } else if (
+            !found.author &&
+            autoAuthorRef.current !== null &&
+            currentAuthor === autoAuthorRef.current
+          ) {
+            // 新书名查不到作者：清掉上一个书名自动填入的作者。
+            autoAuthorRef.current = null;
+            setAuthor('');
           }
           const currentDescription = descriptionRef.current;
           if (
@@ -132,16 +161,34 @@ export default function AddBookOverlay({
           ) {
             autoDescriptionRef.current = found.description;
             setDescription(found.description);
+          } else if (
+            !found.description &&
+            autoDescriptionRef.current !== null &&
+            currentDescription === autoDescriptionRef.current
+          ) {
+            autoDescriptionRef.current = null;
+            setDescription('');
           }
           setLookupLoading(false);
         })
         .catch(() => {
           if (cancelled) return;
           setLookupLoading(false);
+          // 新书名查不到信息：清空上一个书名自动填入的作者与简介，再弹手动补全框。
+          const hadAutoAuthor = autoAuthorRef.current !== null;
+          const hadAutoDescription = autoDescriptionRef.current !== null;
+          if (hadAutoAuthor) {
+            autoAuthorRef.current = null;
+            setAuthor('');
+          }
+          if (hadAutoDescription) {
+            autoDescriptionRef.current = null;
+            setDescription('');
+          }
           if (promptedTitleRef.current === query) return;
           promptedTitleRef.current = query;
-          setLookupAuthor(authorRef.current);
-          setLookupDescription(descriptionRef.current);
+          setLookupAuthor(hadAutoAuthor ? '' : authorRef.current);
+          setLookupDescription(hadAutoDescription ? '' : descriptionRef.current);
           setLookupOpen(true);
         });
     }, LOOKUP_DELAY);
@@ -152,13 +199,69 @@ export default function AddBookOverlay({
     };
   }, [title]);
 
-  const paper = paperIndex !== null ? palette.papers[paperIndex] : undefined;
+  const showCoverFallback = useCallback(() => {
+    setCoverMode('virtual');
+    setCoverUrl('');
+    setCoverUpload('');
+    setCoverColor(null);
+    setTitleColor(null);
+    setError('');
+    setCoverNoticeOpen(true);
+  }, []);
+
+  // 书名输入停顿后自动尝试抓取封面；抓取失败时提示并切到默认封面。
+  useEffect(() => {
+    const query = title.trim();
+    if (query.length < 2) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      if (autoCoverTitleRef.current === query) return;
+      const current = coverStateRef.current;
+      const autoUrl = autoCoverUrlRef.current;
+      const hasUserCover =
+        current.mode !== 'none' ||
+        Boolean(current.upload) ||
+        (Boolean(current.url) && current.url !== autoUrl);
+      autoCoverTitleRef.current = query;
+      if (hasUserCover) return;
+      setFetching(true);
+      coversApi
+        .fetch({ title: query, author: authorRef.current.trim() || undefined })
+        .then(({ url }) => {
+          if (cancelled) return;
+          autoCoverUrlRef.current = url;
+          setCoverUrl(url);
+          setCoverUpload('');
+          setCoverMode('none');
+          setCoverColor(null);
+          setTitleColor(null);
+        })
+        .catch(() => {
+          if (cancelled) return;
+          showCoverFallback();
+        })
+        .finally(() => {
+          if (!cancelled) setFetching(false);
+        });
+    }, LOOKUP_DELAY);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      setFetching(false);
+    };
+  }, [title, showCoverFallback]);
+
+  const hasCustomColors = coverColor !== null || titleColor !== null;
   const virtualPreview = useMemo(
     () =>
       coverMode === 'virtual'
-        ? virtualCover(title.trim() || 'Untitled', palette, author, 0, paper)
+        ? virtualCover(title.trim() || 'Untitled', palette, author, 0, undefined, {
+            bg: coverColor,
+            ink: titleColor,
+          })
         : '',
-    [coverMode, title, palette, author, paper],
+    [coverMode, title, palette, author, coverColor, titleColor],
   );
   const previewSrc = coverUrl || virtualPreview;
 
@@ -177,21 +280,26 @@ export default function AddBookOverlay({
         title: titleText || undefined,
         author: author.trim() || undefined,
       });
+      autoCoverUrlRef.current = '';
       setCoverUrl(url);
       setCoverUpload('');
       setCoverMode('none');
-      setPaperIndex(null);
+      setCoverColor(null);
+      setTitleColor(null);
     } catch {
-      setError(t('addbook.err_fetch'));
+      showCoverFallback();
     } finally {
       setFetching(false);
     }
   };
 
   const useDefaultCover = () => {
+    autoCoverUrlRef.current = '';
     setCoverMode((mode) => (mode === 'virtual' ? 'none' : 'virtual'));
     setCoverUrl('');
     setCoverUpload('');
+    setCoverColor(null);
+    setTitleColor(null);
     setError('');
   };
 
@@ -205,10 +313,12 @@ export default function AddBookOverlay({
     reader.onload = () => {
       const result = typeof reader.result === 'string' ? reader.result : '';
       if (!result) return;
+      autoCoverUrlRef.current = '';
       setCoverUrl(result);
       setCoverUpload(result);
       setCoverMode('none');
-      setPaperIndex(null);
+      setCoverColor(null);
+      setTitleColor(null);
       setError('');
     };
     reader.onerror = () => setError(t('addbook.err_upload'));
@@ -216,10 +326,12 @@ export default function AddBookOverlay({
   };
 
   const clearCover = () => {
+    autoCoverUrlRef.current = '';
     setCoverUrl('');
     setCoverUpload('');
     setCoverMode('none');
-    setPaperIndex(null);
+    setCoverColor(null);
+    setTitleColor(null);
   };
 
   const applyLookupDetails = () => {
@@ -262,7 +374,7 @@ export default function AddBookOverlay({
         }
       } else if (coverMode === 'virtual') {
         // 使用默认封面：选了颜色就持久化为封面图；随机的保持为空，由书架按主题生成。
-        if (paperIndex !== null) {
+        if (hasCustomColors) {
           try {
             finalCover = (await coversApi.upload(await rasterizeCover(virtualPreview))).url;
           } catch {
@@ -355,26 +467,76 @@ export default function AddBookOverlay({
               )}
             </div>
             {coverMode === 'virtual' && (
-              <div className="addbook-swatches" role="group" aria-label={t('addbook.use_default')}>
+              <div className="addbook-palette">
                 <button
                   type="button"
-                  className={`addbook-swatch-random${paperIndex === null ? ' is-active' : ''}`}
-                  aria-pressed={paperIndex === null}
-                  onClick={() => setPaperIndex(null)}
+                  className={`addbook-swatch-random${coverColor === null && titleColor === null ? ' is-active' : ''}`}
+                  aria-pressed={coverColor === null && titleColor === null}
+                  onClick={() => {
+                    setCoverColor(null);
+                    setTitleColor(null);
+                  }}
                 >
                   {t('addbook.default_random')}
                 </button>
-                {palette.papers.map((spec, index) => (
-                  <button
-                    key={spec.paper}
-                    type="button"
-                    className="addbook-swatch"
-                    style={{ background: spec.paper }}
-                    aria-label={t('addbook.swatch_aria', { n: index + 1 })}
-                    aria-pressed={paperIndex === index}
-                    onClick={() => setPaperIndex(index)}
-                  />
-                ))}
+                <div className="addbook-palette-group">
+                  <span className="addbook-palette-label">{t('addbook.cover_colors')}</span>
+                  <div
+                    className="addbook-swatches"
+                    role="group"
+                    aria-label={t('addbook.cover_colors')}
+                  >
+                    {COVER_COLORS.map((color) => (
+                      <button
+                        key={color}
+                        type="button"
+                        className="addbook-swatch"
+                        style={{ background: color }}
+                        aria-label={t('addbook.swatch_aria', { n: color.toUpperCase() })}
+                        aria-pressed={coverColor === color}
+                        onClick={() => setCoverColor(color)}
+                      />
+                    ))}
+                    <label className="addbook-swatch addbook-swatch-custom" title={t('addbook.custom_color')}>
+                      <input
+                        type="color"
+                        value={coverColor ?? palette.papers[0].paper}
+                        aria-label={t('addbook.cover_custom_aria')}
+                        onChange={(event) => setCoverColor(event.target.value)}
+                      />
+                      <span aria-hidden="true">+</span>
+                    </label>
+                  </div>
+                </div>
+                <div className="addbook-palette-group">
+                  <span className="addbook-palette-label">{t('addbook.title_colors')}</span>
+                  <div
+                    className="addbook-swatches"
+                    role="group"
+                    aria-label={t('addbook.title_colors')}
+                  >
+                    {COVER_COLORS.map((color) => (
+                      <button
+                        key={color}
+                        type="button"
+                        className="addbook-swatch"
+                        style={{ background: color }}
+                        aria-label={t('addbook.swatch_aria', { n: color.toUpperCase() })}
+                        aria-pressed={titleColor === color}
+                        onClick={() => setTitleColor(color)}
+                      />
+                    ))}
+                    <label className="addbook-swatch addbook-swatch-custom" title={t('addbook.custom_color')}>
+                      <input
+                        type="color"
+                        value={titleColor ?? palette.papers[0].ink}
+                        aria-label={t('addbook.title_custom_aria')}
+                        onChange={(event) => setTitleColor(event.target.value)}
+                      />
+                      <span aria-hidden="true">+</span>
+                    </label>
+                  </div>
+                </div>
               </div>
             )}
             <input
@@ -525,6 +687,30 @@ export default function AddBookOverlay({
                 </button>
                 <button type="button" className="addbook-submit" onClick={applyLookupDetails}>
                   {t('addbook.lookup_save')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {coverNoticeOpen && (
+          <div className="addbook-lookup" role="presentation">
+            <div
+              className="addbook-lookup-card"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="addbook-cover-notice-title"
+            >
+              <p className="addbook-kicker">{t('addbook.cover_missing_kicker')}</p>
+              <h3 id="addbook-cover-notice-title">{t('addbook.cover_missing_title')}</h3>
+              <p className="addbook-lookup-msg">{t('addbook.cover_missing_msg')}</p>
+              <div className="addbook-lookup-actions">
+                <button
+                  type="button"
+                  className="addbook-submit"
+                  onClick={() => setCoverNoticeOpen(false)}
+                >
+                  {t('addbook.cover_missing_ok')}
                 </button>
               </div>
             </div>

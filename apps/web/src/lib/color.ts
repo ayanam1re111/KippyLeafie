@@ -59,7 +59,7 @@ export function mixWhite(hex: string, amount: number): string {
   return `rgb(${mix(r)}, ${mix(g)}, ${mix(b)})`;
 }
 
-function pickInk(paper: string, colors: ThemeColors): string {
+export function pickInk(paper: string, colors: ThemeColors): string {
   let best = colors[0];
   let bestRatio = 0;
   for (const color of colors) {

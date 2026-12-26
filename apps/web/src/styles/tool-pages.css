@@ -30,8 +30,8 @@
   margin: 0;
   font-family: 'Playfair Display', var(--spec-serif);
   font-size: clamp(38px, 4.2vw, 76px);
-  font-weight: 400;
-  font-style: italic;
+  font-weight: 700;
+  font-style: normal;
   line-height: .98;
   letter-spacing: -.015em;
 }

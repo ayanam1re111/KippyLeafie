@@ -25,6 +25,7 @@ type RackCarouselProps = {
   fragments: FragmentRecord[];
   selectedId: string | null;
   palette: Palette;
+  placeholderText?: string;
   onSelect: (fragment: FragmentRecord) => void;
   fallback?: ReactNode;
 };
@@ -153,6 +154,7 @@ type SlotProps = {
   angle: number;
   slotIndex: number;
   fragment: FragmentRecord | null;
+  placeholderText?: string;
   materials: ReturnType<typeof useMetalMaterials>;
   palette: Palette;
   focused: boolean;
@@ -160,7 +162,7 @@ type SlotProps = {
   onSelect?: (fragment: FragmentRecord) => void;
 };
 
-function Slot({ angle, slotIndex, fragment, materials, palette, focused, dragGuard, onSelect }: SlotProps) {
+function Slot({ angle, slotIndex, fragment, placeholderText, materials, palette, focused, dragGuard, onSelect }: SlotProps) {
   const swayRef = useRef<THREE.Group>(null);
   const st = useRef({ swayX: 0, swayZ: 0, focusScale: 1 });
   const focusPos = useMemo(() => new THREE.Vector3(), []);
@@ -168,9 +170,27 @@ function Slot({ angle, slotIndex, fragment, materials, palette, focused, dragGua
   const x = Math.sin(angle) * ELLIPSE_A;
   const z = Math.cos(angle) * ELLIPSE_B;
 
+  const tagRecord = useMemo<FragmentRecord | null>(() => {
+    if (fragment) return fragment;
+    if (!placeholderText) return null;
+    return {
+      id: `pending-${slotIndex + 1}`,
+      type: 'Highlight',
+      body: placeholderText,
+      annotation: '',
+      book: '—',
+      author: '—',
+      date: '—',
+      locator: '—',
+      tags: [],
+      relatedIds: [],
+      variant: 'fold',
+    };
+  }, [fragment, placeholderText, slotIndex]);
+
   const tagMaterials = useMemo(
-    () => (fragment ? makeTagMaterials(fragment, slotIndex, palette) : null),
-    [fragment, slotIndex, palette],
+    () => (tagRecord ? makeTagMaterials(tagRecord, slotIndex, palette) : null),
+    [tagRecord, slotIndex, palette],
   );
 
   useEffect(
@@ -208,15 +228,19 @@ function Slot({ angle, slotIndex, fragment, materials, palette, focused, dragGua
     <group ref={swayRef} position={[x, RAIL_Y, z]}>
       <group rotation={[0, angle, 0]}>
         <HangerWire materials={materials} />
-        {fragment && tagMaterials && (
+        {tagMaterials && (
           <group
             position={[0, -1.16 - TAG_H / 2 + 0.06, 0]}
-            onClick={(e) => {
-              e.stopPropagation();
-              // Ignore the click that ends a drag gesture.
-              if (performance.now() - dragGuard.current.movedAt < 280) return;
-              onSelect?.(fragment);
-            }}
+            onClick={
+              fragment
+                ? (e) => {
+                    e.stopPropagation();
+                    // Ignore the click that ends a drag gesture.
+                    if (performance.now() - dragGuard.current.movedAt < 280) return;
+                    onSelect?.(fragment);
+                  }
+                : undefined
+            }
           >
             <mesh material={tagMaterials} castShadow receiveShadow>
               <boxGeometry args={[TAG_W, TAG_H, 0.06]} />
@@ -229,7 +253,7 @@ function Slot({ angle, slotIndex, fragment, materials, palette, focused, dragGua
 }
 
 /* ---------------- 旋转总成 ---------------- */
-function RackRig({ fragments, selectedId, palette, onSelect }: RackCarouselProps) {
+function RackRig({ fragments, selectedId, palette, placeholderText, onSelect }: RackCarouselProps) {
   const materials = useMetalMaterials();
   const rigRef = useRef<THREE.Group>(null);
   const dragGuard = useRef({ movedAt: 0 });
@@ -342,6 +366,7 @@ function RackRig({ fragments, selectedId, palette, onSelect }: RackCarouselProps
           angle={-Math.PI / 2 + i * STEP}
           slotIndex={i}
           fragment={frags[i] ?? null}
+          placeholderText={placeholderText}
           materials={materials}
           palette={palette}
           focused={!!frags[i] && frags[i].id === selectedId}

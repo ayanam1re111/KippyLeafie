@@ -5,8 +5,9 @@ import { useI18n } from '../lib/i18n';
 
 const NAV_ITEMS = [
   { labelKey: 'nav.drift', shortKey: 'nav.drift_short', icon: 'drift', path: '/', match: ['/'] },
+  { labelKey: 'nav.capture', shortKey: 'nav.capture_short', icon: 'capture', path: '/capture', match: ['/capture'] },
+  { labelKey: 'nav.mind_drift', shortKey: 'nav.mind_drift_short', icon: 'mind', path: '/circulation', match: ['/circulation'] },
   { labelKey: 'nav.bookshelf', shortKey: 'nav.bookshelf_short', icon: 'shelf', path: '/bookshelf', match: ['/bookshelf', '/book', '/archive'] },
-  { labelKey: 'nav.capture', shortKey: 'nav.capture_short', icon: 'capture', path: '/capture', match: ['/capture', '/circulation'] },
   { labelKey: 'nav.margin_ai', shortKey: 'nav.margin_ai_short', icon: 'ai', path: '/margin-ai', match: ['/margin-ai'] },
   { labelKey: 'nav.reports', shortKey: 'nav.reports_short', icon: 'reports', path: '/reports', match: ['/reports'] },
 ] as const;
@@ -41,6 +42,13 @@ function TabIcon({ name }: { name: NavIcon }) {
         <>
           <path {...common} d="M5 5h14v10H11l-4 4v-4H5z" />
           <path {...common} d="M9 9.5h6" />
+        </>
+      )}
+      {name === 'mind' && (
+        <>
+          <rect {...common} x="4" y="7" width="10" height="13" rx="1.5" />
+          <path {...common} d="M8 4h10a1.5 1.5 0 0 1 1.5 1.5V16" />
+          <path {...common} d="M7.5 11.5h3M7.5 15h3" />
         </>
       )}
       {name === 'reports' && (

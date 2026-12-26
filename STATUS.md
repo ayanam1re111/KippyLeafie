@@ -2,6 +2,55 @@
 
 最后更新：2026-12-26
 
+## 2026-12-26 · 添加书籍：换书名清空旧自动信息 + 封面按钮字号
+
+- 添加书籍面板换书名时清空上一个书名自动补全的信息：新书名查资料失败（404）→ 清空自动填入的作者/简介，再弹手动补全框（框内预填已清空）；新书名查到了但缺作者或简介 → 对应旧自动值也清空；用户手填的内容不清。
+- 封面下方操作按钮（抓取封面 / 使用默认封面 / 上传 / 清除）字号由 15px 降到 11px（内边距 9×12、最小高度 34px、字距 .12em）。
+- 改动：`apps/web/src/components/bookshelf/AddBookOverlay.tsx`、`apps/web/src/styles/home.css`。验证：`tsc -b`、`eslint --max-warnings=0`、`vitest run`（12 通过）通过。未 commit/push。
+
+## 2026-12-26 · 记录页字体降粗 + 标题级改无衬线加粗
+## 2026-12-26 · 记录页字体降粗 + 标题级改无衬线加粗
+
+- 按 K 要求，记录（Capture）页改用书架工具区同款搭配（+ ADD BOOK 式无衬线加粗 + TOTAL 12 BOOKS 式等宽常规），顶部大标题 `Collect what lingers.`（Playfair）保持不变。
+- 标题级（无衬线 Be Vietnam Pro 700 大写、字距 .16em）：`WRITE IT DOWN`（移除原 Bodoni Moda 斜体覆盖）、`Book & Import.`、`Recently Added.`、`RECENT CAPTURES`、`SAVE CAPTURE`。
+- 其余等宽文字不再加粗：选中书名 / 最近书籍名 / 最近卡片片段文字 600 → 500；字段标签、作者、状态、卡片日期保持 400/500。
+- 改动：`apps/web/src/styles/spec.css`。验证：`tsc -b`、`eslint --max-warnings=0`、`vitest run`（12 通过）通过（CSS 改动经已运行的 Vite 热更新生效）。未 commit/push。
+
+## 2026-12-26 · 导航栏改名 + 新增「思想漂流」
+## 2026-12-26 · 导航栏改名 + 新增「思想漂流」
+
+- 按 K 要求调整全局导航（桌面顶部 + 手机底栏共用 `NAV_ITEMS`）：`漂流 → 首页`（`/`）、`拾取 → 记录`（`/capture`）、新增 `思想漂流 → /circulation`（卡牌页），并把 `/circulation` 的高亮匹配从「记录」移到新项；顺序为 首页 · 记录 · 思想漂流 · 书架 · MARGIN AI · 报告。
+- 英文文案：`HOME / RECORDS / MIND DRIFT`（手机短标签 `HOME / RECORDS / DRIFT / SHELF / AI / REPORTS`）。新增新标签页图标（叠放卡片）。
+- 手机底栏从 5 项改 6 项（`polish.css` 网格 `repeat(6, 1fr)`）；e2e smoke 相应改为 6 项断言。
+- 改动：`apps/web/src/components/MarginNav.tsx`、`apps/web/src/lib/i18n.tsx`、`apps/web/src/styles/polish.css`、`apps/web/e2e/smoke.mjs`。
+- 验证：`tsc -b`、`eslint src --max-warnings=0`、`vitest run`（12 通过）全部通过；E2E 未复跑。未 commit/push。
+
+## 2026-12-26 · 添加书籍封面抓取修复与选色体验（未提交）
+## 2026-12-26 · 添加书籍封面抓取修复与选色体验（未提交）
+
+- **抓取率根因（已实测）**：
+  1. 豆瓣 suggest 用「书名 + 作者」合并查询时大量返回空数组（实测《活着 余华》《人类简史 赫拉利》《白夜行 东野圭吾》等均为 0 条，而单独书名全部命中）；前端书名自动补全作者后默认带上作者，导致主渠道失效。
+  2. 豆瓣图片分片 `img9.doubanio.com` 会返回 200 的 JS 反爬校验 HTML（非图片），既影响书名搜索的 `pic`，也让 ISBN 页 `og:image`（同为 img9）抓取失败；`img1/img2/img3` 带 Referer 可正常返回 JPEG。
+  3. 当当部分书名（实测「小王子」）直接返回“搜索无结果页”；且书名+作者查询同样不稳定。
+- **后端优化**（`services/api/app/services/covers.py`）：豆瓣 suggest 改为先单独书名、再回退「书名 作者」；候选优先标题匹配项；`pic` 小图自动升级 `/l/` 大图；图片下载增加 `img1/img2/img3` 分片回退并逐个校验图片魔数；ISBN 路径同样走分片回退；当当改为先书名后「书名 作者」。新增 `services/api/tests/test_covers.py` 4 项单测（查询顺序、回退、ISBN 失败转书名、分片改写）。
+- **前端**（`apps/web/src/components/bookshelf/AddBookOverlay.tsx`、`apps/web/src/lib/virtualCover.ts`、`apps/web/src/lib/color.ts`、`apps/web/src/styles/home.css`、`apps/web/src/lib/i18n.tsx`）：书名停顿后自动抓取封面（每个书名只自动尝试一次，不覆盖用户已选封面）；抓取失败（自动或手动）弹出提示框并自动切为默认虚拟封面；虚拟封面下方“随机（跟随主题）”保留，新增完整色盘（24 色 + 原生取色器完整色彩）分别设置 **书封颜色** 与 **标题颜色**，只选书封色时标题自动取高对比色；自定义颜色提交时栅格化上传持久化，随机仍交给书架按主题生成。
+- **验证**：本地实测豆瓣书名抓取 15 本命中 14 本（修复前带作者查询多处 0 结果）、ISBN 9787506365437 恢复成功；服务器 curl 确认 `book.douban.com/j/subject_suggest` 与 `img1.doubanio.com` 均 200。`ruff`、`pytest`（76 通过）、`tsc -b`、`eslint --max-warnings=0`、`vitest run`（12 通过）、`vite build` 全部通过。未 commit/push，服务器仍为 `0b21bbb`，待 K 提交后运行控制台更新命令。
+
+## 2026-12-26 · 首页/书架/字体体验修正（未提交）
+
+- 首页 DRIFT：3D 衣架 8 个槽位始终挂满热敏票；无真实片段的槽位显示占位票（书摘位置显示“待录入...” / “To be recorded...”），占位票不可点击打开详情。改动：`apps/web/src/components/RackCarousel.tsx`、`apps/web/src/pages/Home.tsx`、`apps/web/src/lib/i18n.tsx`。
+- 书架空状态：无书/未登录/出错时保留金属架（立柱 + 三块隔板），空状态文案浮在架子上方，不再整块替换掉架子。改动：`apps/web/src/pages/Bookshelf.tsx`、`apps/web/src/styles/spec.css`（`.library-empty-stage` z-index）。
+- 字体统一：Bookshelf / Archive / Book detail / Capture / MARGIN AI / Thought Deck / Reports / Search & Settings 左上角大标题统一为首页同款 Playfair Display 正体粗体（去掉斜体）；Capture 页大标题以外的文字（标签、书名、输入框/文本框、导入面板、最近录入卡片）统一为 IBM Plex Mono。改动：`apps/web/src/styles/spec.css`、`apps/web/src/styles/reports.css`、`apps/web/src/styles/tool-pages.css`。
+- 验证：`tsc -b`、`eslint src --max-warnings=0`、`vitest run`（3 文件 12 通过）、`vite build` 全部通过。未 commit/push，未部署服务器。
+
+## 2026-12-26 · 一键更新脚本就绪，服务器已对齐 GitHub `0b21bbb`
+
+- 已把 `0b21bbb firstdeploy` 部署上线（K 已 commit+push 的部署配置、V4 文档、eval 等）。服务器 `/opt/margin` 更新方式改为 **GitHub API + codeload 压缩包**（实测服务器 `git fetch` 访问 github.com 会卡住，`api.github.com`/`codeload.github.com` 可用），服务器上移除 `.git`，已部署版本记录在 `/opt/margin/.deploy_commit`。
+- 服务器保留不进更新的文件：`.env`（含 `MARGIN_DOMAIN=43.143.38.59`）、`compose.http.yaml`（临时 IP+HTTP 覆盖：禁用 caddy profile、web 映射 80 端口）、`update.sh`、`backups/`；域名备案后删除 `compose.http.yaml` 并把 `.env` 的 `MARGIN_DOMAIN`/CORS 换成真实域名即切回 Caddy HTTPS。
+- `/opt/margin/update.sh` 六步：查询 GitHub 最新 commit → 备份数据库（`pg_dump` 到 `backups/`，保留最近 10 份）→ 用 compare API 列出变化文件 → 下载压缩包替换代码（保留上述文件）→ 仅重建 api / 仅重建 web / 整体 `up -d --build --wait`（仅文档变化不重建）→ 健康检查；每次自动补齐 `services/api/Dockerfile` 的腾讯 pip 镜像。
+- 实测（后台任务 `otmcp-b8cc75991448`）：成功从 e970172 更新到 0b21bbb；api、web 重建，postgres 未重建；三容器 healthy；`/healthz`、`/api/v1/health/ready` 200；本机访问 `http://43.143.38.59/` 首页 200、ready 200；再次运行 update.sh 返回“代码已是最新”。服务器 TAT agent active，之后可在腾讯云控制台「执行命令」保存并运行 `bash /opt/margin/update.sh` 做图形化更新。
+- 本地本次仅更新 `STATUS.md`，未 commit/push，等 K 确认。
+
 ## 2026-12-26 · 腾讯云轻量服务器首次上线（IP 直连 HTTP）
 
 - 服务器：腾讯云轻量 2核2G3M 上海，Ubuntu 24.04.4 LTS，公网 IP `43.143.38.59`，用户 `ubuntu`（已带 2G swap）。通过 OrcaTerm skill 远程操作；Docker CE 29.10.2 + Compose v5.8.1 已安装，配置了 `mirror.ccs.tencentyun.com` 镜像加速。

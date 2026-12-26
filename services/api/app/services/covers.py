@@ -14,7 +14,7 @@ import re
 import uuid
 from html import unescape
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunparse
 
 import httpx
 
@@ -118,6 +118,38 @@ def _download_image(
     return data
 
 
+def _douban_host_variants(url: str) -> list[str]:
+    """Some Douban image shards (notably img9) answer with a bot-challenge HTML
+    page; the same image path is usually served as JPEG by img1/img2/img3."""
+    parsed = urlparse(url)
+    host = parsed.hostname or ""
+    if not host.endswith(".doubanio.com"):
+        return [url]
+    labeled = host.split(".")
+    variants: list[str] = []
+    if len(labeled) >= 3 and labeled[0].startswith("img"):
+        for alt in ("img1", "img2", "img3"):
+            alt_host = ".".join([alt, *labeled[1:]])
+            if alt_host != host and alt_host not in variants:
+                variants.append(alt_host)
+    variants.append(host)
+    port = f":{parsed.port}" if parsed.port else ""
+    return [urlunparse(parsed._replace(netloc=v + port)) for v in variants]
+
+
+def _download_douban_image(client: httpx.Client, url: str) -> bytes | None:
+    for variant in _douban_host_variants(url):
+        data = _download_image(
+            client,
+            variant,
+            hosts=_DOUBAN_IMAGE_HOSTS,
+            referer="https://book.douban.com/",
+        )
+        if data and _detect_ext(data) is not None:
+            return data
+    return None
+
+
 def _douban_cover(isbn: str) -> bytes | None:
     """Douban: resolve the ISBN to a subject page, read og:image, download it."""
     with httpx.Client(timeout=_FETCH_TIMEOUT, follow_redirects=True) as client:
@@ -134,12 +166,7 @@ def _douban_cover(isbn: str) -> bytes | None:
         )
         if not match:
             return None
-        return _download_image(
-            client,
-            match.group(1),
-            hosts=_DOUBAN_IMAGE_HOSTS,
-            referer="https://book.douban.com/",
-        )
+        return _download_douban_image(client, match.group(1))
 
 
 def _dangdang_search(key: str) -> bytes | None:
@@ -197,24 +224,52 @@ def _douban_suggest(query: str) -> list[dict]:
         return [item for item in items if isinstance(item, dict)]
 
 
+def _title_matches(candidate: str, wanted: str) -> bool:
+    a = re.sub(r"\s+", "", candidate or "").lower()
+    b = re.sub(r"\s+", "", wanted or "").lower()
+    return bool(a and b and (b in a or a in b))
+
+
+def _douban_pic_variants(url: str) -> list[str]:
+    """Prefer the large Douban thumbnail when the suggest API returns a small one."""
+    upgraded = url.replace("/view/subject/s/", "/view/subject/l/")
+    return [upgraded, url] if upgraded != url else [url]
+
+
 def _douban_search_cover(title: str, author: str) -> bytes | None:
-    """Douban suggest API: resolve a title (+author) to the first cover image."""
-    query = " ".join(part for part in (title, author) if part).strip()
-    if not query:
+    """Douban suggest API: resolve a title (+author) to the first cover image.
+
+    The suggest endpoint often returns no hits when the query combines title
+    and author (e.g. "活着 余华"), so try the title alone first and only add
+    the author as a fallback query.
+    """
+    title_clean = (title or "").strip()
+    author_clean = (author or "").strip()
+    queries: list[str] = []
+    for candidate in (title_clean, f"{title_clean} {author_clean}".strip()):
+        if candidate and candidate not in queries:
+            queries.append(candidate)
+    if not queries:
         return None
     with httpx.Client(timeout=_FETCH_TIMEOUT, follow_redirects=True) as client:
-        for item in _douban_suggest(query):
-            url = item.get("pic")
-            if not url:
+        for query in queries:
+            items = _douban_suggest(query)
+            if not items:
                 continue
-            data = _download_image(
-                client,
-                url,
-                hosts=_DOUBAN_IMAGE_HOSTS,
-                referer="https://book.douban.com/",
-            )
-            if data and _detect_ext(data) is not None:
-                return data
+            preferred = [
+                item
+                for item in items
+                if _title_matches(str(item.get("title") or ""), title_clean)
+            ]
+            ordered = preferred + [item for item in items if item not in preferred]
+            for item in ordered:
+                url = item.get("pic")
+                if not isinstance(url, str) or not url:
+                    continue
+                for candidate_url in _douban_pic_variants(url):
+                    data = _download_douban_image(client, candidate_url)
+                    if data and _detect_ext(data) is not None:
+                        return data
     return None
 
 
@@ -271,11 +326,16 @@ def lookup_book_metadata(title: str) -> dict | None:
 
 
 def _dangdang_title_cover(title: str, author: str) -> bytes | None:
-    """Dangdang search by title (+author) as a fallback."""
-    query = " ".join(part for part in (title, author) if part).strip()
-    if not query:
-        return None
-    return _dangdang_search(query)
+    """Dangdang search by title, then title (+author), as a fallback."""
+    title_clean = (title or "").strip()
+    author_clean = (author or "").strip()
+    for query in (title_clean, f"{title_clean} {author_clean}".strip()):
+        if not query:
+            continue
+        data = _dangdang_search(query)
+        if data and _detect_ext(data) is not None:
+            return data
+    return None
 
 
 def fetch_cover_for_isbn(raw_isbn: str) -> str | None:
