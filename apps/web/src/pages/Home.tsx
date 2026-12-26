@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import MarginNav from '../components/MarginNav';
 import { RackCarousel } from '../components/RackCarousel';
 import { FragmentDetail } from '../components/FragmentDetail';
@@ -333,17 +333,13 @@ export default function Home() {
               </button>
             </div>
           )}
-          {showEmpty && (
+          {showEmpty && hiddenCount > 0 && (
             <div className="empty-field">
               <p className="hero-eyebrow">{t('home.quiet_kicker')}</p>
-              <h2>{records.length === 0 && hiddenCount === 0 ? t('home.empty_title') : t('home.quiet_title')}</h2>
-              {records.length === 0 && hiddenCount === 0 ? (
-                <Link className="quiet-action" to="/capture">{t('home.capture_cta')}</Link>
-              ) : (
-                <button className="quiet-action" onClick={restoreHidden}>
-                  {t('home.restore_hidden')}
-                </button>
-              )}
+              <h2>{t('home.quiet_title')}</h2>
+              <button className="quiet-action" onClick={restoreHidden}>
+                {t('home.restore_hidden')}
+              </button>
             </div>
           )}
         </section>

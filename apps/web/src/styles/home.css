@@ -25,7 +25,7 @@
   --hairline: rgba(16, 17, 20, 0.14);
   --serif: "Editorial New", "Newsreader", Georgia, "Times New Roman", "Songti SC", "SimSun", serif;
   --sans: "Be Vietnam Pro", "Helvetica Neue", Arial, -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", monospace;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", 'Songti SC', 'SimSun', monospace;
   --halftone: radial-gradient(rgba(14, 26, 38, 0.16) 1.1px, transparent 1.2px);
 }
 
@@ -870,7 +870,7 @@ button:focus-visible, a:focus-visible {
   position: absolute;
   left: var(--hero-title-x, 3.09%);
   top: var(--hero-title-y, 14.32%);
-  font-family: 'Bodoni Moda', Georgia, serif;
+  font-family: 'Bodoni Moda', Georgia, var(--spec-cjk-serif);
   font-weight: 700;
   font-size: calc(clamp(40px, 4.4vw, 76px) * var(--hero-title-scale, 0.79));
   line-height: 1.06;
@@ -884,7 +884,7 @@ button:focus-visible, a:focus-visible {
   left: 2.9%;
   top: 33%;
   width: clamp(340px, 24vw, 470px);
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-family: 'IBM Plex Mono', ui-monospace, 'Songti SC', 'SimSun', monospace;
   font-size: 13px;
   color: #101114;
   pointer-events: auto;
@@ -907,7 +907,7 @@ button:focus-visible, a:focus-visible {
   top: var(--shuffle-y, 79.89%);
   transform: scale(var(--shuffle-scale, 1.16));
   transform-origin: top left;
-  font-family: 'IBM Plex Mono', sans-serif;
+  font-family: 'IBM Plex Mono', var(--spec-cjk-sans);
   font-size: 13px;
   letter-spacing: 0.06em;
   color: #101114;
@@ -939,7 +939,7 @@ button:focus-visible, a:focus-visible {
 }
 
 .margin-wordmark-bottom .wordmark-plain {
-  font-family: 'Bodoni Moda', Georgia, serif;
+  font-family: 'Bodoni Moda', Georgia, var(--spec-cjk-serif);
   font-weight: 700;
   font-size: clamp(34px, 3.4vw, 56px);
   color: #101114;
@@ -948,7 +948,7 @@ button:focus-visible, a:focus-visible {
 
 .margin-wordmark-bottom small {
   display: block;
-  font-family: 'Bodoni Moda', Georgia, serif;
+  font-family: 'Bodoni Moda', Georgia, var(--spec-cjk-serif);
   font-style: italic;
   font-size: clamp(12px, 1.1vw, 16px);
   color: rgba(16,17,20,.5);
@@ -957,14 +957,14 @@ button:focus-visible, a:focus-visible {
 
 /* 导航字体换 Bricolage */
 .main-nav-link {
-  font-family: 'IBM Plex Mono', sans-serif !important;
+  font-family: 'IBM Plex Mono', var(--spec-cjk-sans) !important;
   font-weight: 500;
   letter-spacing: 0.32em;
 }
 
 .hero-title-text, .hero-info, .hero-shuffle, .margin-wordmark-bottom { pointer-events: auto; }
 .hero-title-text { z-index: 41; }
-.hero-info { font-family: ui-monospace, 'SF Mono', Menlo, monospace !important; z-index: 41; }
+.hero-info { font-family: ui-monospace, 'SF Mono', Menlo, 'Songti SC', 'SimSun', monospace !important; z-index: 41; }
 .hero-shuffle { z-index: 41; }
 .margin-wordmark-bottom { z-index: 41; }
 
@@ -1074,7 +1074,7 @@ button:focus-visible, a:focus-visible {
   top: calc(12.2% + clamp(100px, 10vw, 180px));
   max-width: min(430px, 32vw);
   margin: 0;
-  font-family: "Bodoni Moda", Georgia, serif;
+  font-family: "Bodoni Moda", Georgia, var(--spec-cjk-serif);
   font-size: clamp(17px, 1.35vw, 23px);
   font-style: italic;
   line-height: 1.35;
@@ -1323,7 +1323,7 @@ button:focus-visible, a:focus-visible {
 }
 
 .archive-receipt-face em {
-  font-family: "Bodoni Moda", Georgia, serif;
+  font-family: "Bodoni Moda", Georgia, var(--spec-cjk-serif);
   font-size: clamp(10px, 0.78vw, 13px);
   opacity: 0.76;
 }
@@ -1721,7 +1721,7 @@ button:focus-visible, a:focus-visible {
 }
 
 .bookshelf-book-tip small {
-  font-family: "Bodoni Moda", Georgia, serif;
+  font-family: "Bodoni Moda", Georgia, var(--spec-cjk-serif);
   font-size: 15px;
   font-style: italic;
   color: rgba(16, 17, 20, 0.68);
@@ -2132,7 +2132,7 @@ button:focus-visible, a:focus-visible {
 }
 
 .idea-panorama-receipt em {
-  font-family: "Bodoni Moda", Georgia, serif;
+  font-family: "Bodoni Moda", Georgia, var(--spec-cjk-serif);
   font-size: clamp(11px, 0.82vw, 15px);
   opacity: 0.76;
 }

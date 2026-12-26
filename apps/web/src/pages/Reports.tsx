@@ -135,7 +135,6 @@ export default function Reports() {
       <main className="reports-main">
         <header className="reports-heading">
           <p className="reports-kicker">{t('reports.subtitle')}</p>
-          <h1>{t('reports.title')}</h1>
 
           <div className="reports-controls">
             <div className="reports-period-toggle" role="group" aria-label={t('reports.period_aria')}>

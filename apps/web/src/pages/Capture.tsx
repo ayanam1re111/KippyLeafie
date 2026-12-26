@@ -258,7 +258,6 @@ export default function Capture() {
         <span className="capture-rail capture-rail-right" />
 
         <section className="capture-hero" aria-label={t('capture.aria_intro')}>
-          <h1>{t('capture.hero1')}<br />{t('capture.hero2')}</h1>
           <p>{t('capture.kicker')}</p>
           <span />
           <div className="capture-portrait" aria-label={t('capture.portrait_aria')}>
@@ -342,7 +341,6 @@ export default function Capture() {
                     value={excerpt}
                     onChange={(event) => setExcerpt(event.target.value)}
                     onKeyDown={onWriteKeyDown}
-                    placeholder={t('capture.excerpt_ph')}
                   />
                 </div>
               </div>
@@ -364,13 +362,14 @@ export default function Capture() {
             <label htmlFor="capture-note">
               {mode === 'thought' ? t('capture.thought_label') : t('capture.margin_note_label')}
             </label>
-            <textarea
-              id="capture-note"
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              onKeyDown={onWriteKeyDown}
-              placeholder={mode === 'excerpt' ? t('capture.excerpt_note_ph') : t('capture.note_ph')}
-            />
+            <div className="capture-note-box">
+              <textarea
+                id="capture-note"
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                onKeyDown={onWriteKeyDown}
+              />
+            </div>
           </div>
 
           <footer className="capture-toolbar">

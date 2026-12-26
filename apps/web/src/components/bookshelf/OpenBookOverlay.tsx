@@ -193,11 +193,10 @@ export default function OpenBookOverlay({
             </div>
           </div>
 
-          <figure className="ob-cover-plate">
-            <img src={book.cover} alt={t('openbook.cover_alt', { title: book.title })} />
-          </figure>
-
           <div className="ob-description">
+            <figure className="ob-cover-plate">
+              <img src={book.cover} alt={t('openbook.cover_alt', { title: book.title })} />
+            </figure>
             {[book.summary].map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
           </div>
 
@@ -236,11 +235,6 @@ export default function OpenBookOverlay({
 
         <section className="ob-page ob-right">
           <div className="ob-paper-grain" aria-hidden="true" />
-          <header className="ob-chronology-head">
-            <span>{t('openbook.chronology')}</span>
-            <em>{t('openbook.of_thoughts')}</em>
-          </header>
-
           <div className="ob-thoughts">
             {fragmentsLoading ? (
               <div className="ob-empty">
@@ -259,8 +253,7 @@ export default function OpenBookOverlay({
               </div>
             ) : fragments.length === 0 ? (
               <div className="ob-empty">
-                <span>{t('openbook.no_fragments')}</span>
-                <p>{t('openbook.empty_msg')}</p>
+                <span>{t('openbook.empty_first')}</span>
               </div>
             ) : fragments.map((fragment, index) => {
               const excerpt = fragment.excerpt_text?.trim();
@@ -303,8 +296,7 @@ export default function OpenBookOverlay({
           </div>
 
           <footer className="ob-page-foot ob-right-foot">
-            <span>{t('openbook.source_lock')}</span>
-            <span>{fragments.length ? t('openbook.margins', { n: fragments.length }) : t('openbook.waiting')}</span>
+            <span>{t('openbook.margins', { n: fragments.length })}</span>
           </footer>
         </section>
       </div>

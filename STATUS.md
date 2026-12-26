@@ -2,6 +2,50 @@
 
 最后更新：2026-12-26
 
+## 2026-12-26 · 打开书字号再放大 + 记录页字体统一/白框输入 + 导航中文加粗
+
+- 打开的书简介与右页笔记正文 15px → 17px（字重 400 不变），空态仍 14px。
+- 记录（Capture）页字体统一：新增规则 `.capture-editor-main, .capture-editor-main *` 强制 `'IBM Plex Mono'（Bricolage Grotesque）→ PingFang SC / Microsoft YaHei / Noto Sans SC`，英文统一为书架 TOTAL n BOOKS 同款字体，中文统一为「写下拾取」的无衬线字体；层级靠原有字重/字号（标题 700→ExtraBold、标签 500）。
+- 记录页「批注」（原「边注」）与「感悟」输入区包进 `.capture-note-box`，与摘录 `.capture-quote-box` 同款浅白圆角框；`capture.margin_note_label` 中文「边注」→「批注」；去掉摘录/批注/感悟的灰色 placeholder 并删除未用 key `capture.excerpt_ph` / `capture.note_ph` / `capture.excerpt_note_ph`（页码占位 42 保留）。
+- 「最近添加」末尾句号删除（en `Recently Added` / zh `最近添加`）。
+- 中文导航栏字体由 400 → 700 加粗（`html[lang="zh-CN"] .spec-nav-link`）。
+- 记录页字体按 K 后续要求调整：强制统一规则仅作用于英文版（`html:not([lang="zh-CN"])`，西文 Bricolage + 中文宋体回退）；中文版改回打开的书（open book）的字体搭配——正文/标签/输入框宋体（`--spec-mono`，西文 Bricolage、中文 Songti），页头标题「记录 / 书籍与导入 / 最近添加 / 最近的拾取 / 保存拾取」与 kicker「摘录 / 感悟」改用 Bodoni Moda / Cormorant Garamond + 宋体斜体。中文版面板标题 `capture.write_note`「写下拾取」→「记录」。
+- 英文版记录页底部「最近的拾取」卡片（日期 / 书名 / 片段文字）字重 500 → 400，避免 Bricolage Medium 显得比旁边中文宋体粗（`html:not([lang="zh-CN"]) .capture-editor-main .capture-recent-card time/span/strong`）。
+- 改动：`apps/web/src/styles/spec.css`、`apps/web/src/pages/Capture.tsx`、`apps/web/src/lib/i18n.tsx`。验证：`tsc -b`、`eslint --max-warnings=0`、`vitest run`（12 通过）通过。未 commit/push。
+
+## 2026-12-26 · 打开的书简介环绕 + 字号/字体统一 + 页面标题精简 + 导航 AGENT + 漂流页示例卡片
+
+- 打开的书：简介移到独立滚动区并撑满整页（宽 100%），小书封改为 `float: right` 四周型环绕；简介与右页笔记正文放大到 15px / 字重 400（IBM Plex Mono）；空态 14px。
+- 字体统一：`spec.css` 新增 `--spec-cjk-serif`（Songti SC / SimSun / Noto Serif SC）与 `--spec-cjk-sans`，并入 `--spec-serif` / `--spec-mono` / `--mono`；所有硬编码 `Cormorant Garamond, serif`、`Bodoni Moda, Georgia, serif`、IBM Plex Mono 栈补中文回退，使英文界面下中文与中文界面同字体。
+- 中文版书架右上角工具保持英文：TOTAL n BOOKS / VIEW ALL → / ＋ ADD BOOK；书架、记录、报告页去掉左上角大标题；记录页立像上移放大填满左栏，报告页标题区改单行（kicker + 控件）并缩小页面留白（padding 88px 4.5%）。
+- 导航 MARGIN AI → AGENT（en/zh，含手机短标签）；中文导航链接用统一系统衬线 400，避免仅拉丁项被 Playfair Bold 加粗。
+- 记录页中文「念头」→「感悟」（kicker / 模式 / 标签 / 独立存在 / 独立卡片）；`capture.book_import` 去掉结尾句号（en/zh）。
+- 漂流页：已登录但牌组为空（且未选 book/thread）时改为展示 `previewFragments` 示例卡片；此时禁用连线模式与删除，避免用假 ID 调接口。
+- 改动：`apps/web/src/styles/spec.css`、`styles/home.css`、`styles/reports.css`、`styles/tool-pages.css`、`pages/Circulation.tsx`、`pages/Capture.tsx`、`pages/Reports.tsx`、`pages/Bookshelf.tsx`、`components/bookshelf/OpenBookOverlay.tsx`、`lib/i18n.tsx`。验证：`tsc -b`、`eslint --max-warnings=0`、`vitest run`（12 通过）通过。未 commit/push。
+
+## 2026-12-26 · 页面标题去句号 / 中文首页标题加粗 / 打开的书右页精简与字体
+
+- 中文版首页左上角大标题（`html[lang="zh-CN"] .hero-title-text`）改为 700 加粗，与其他页标题一致；书架、档案、记录、思想漂流、报告、Margin AI、搜索、设置的中英文页面标题去掉结尾句号（Auth 登录页标题未动）。
+- 书架「打开的书」右页：删除「编年 / 念头的次序」栏头；空态只留一行「等待第一条笔记 / Waiting for the first note」；右下角始终显示笔记数（`0 条笔记` / `0 NOTES`），去掉「出处锁定」和「等待中」；删除对应未用 i18n key（chronology / of_thoughts / no_fragments / empty_msg / source_lock / waiting）。
+- 打开的书字体：简介与笔记正文改用「查看全部」的 IBM Plex Mono 500（13px，左页简介 60% 宽、1.7 行高）；DATE ADDED / FRAGMENTS 灰色标签改用「＋ 添加书籍」的 Be Vietnam Pro 700 大写（11px，.16em）；空态提示用 mono 13px。
+- 改动：`apps/web/src/lib/i18n.tsx`、`apps/web/src/components/bookshelf/OpenBookOverlay.tsx`、`apps/web/src/styles/spec.css`。验证：`tsc -b`、`eslint --max-warnings=0`、`vitest run`（12 通过）通过。未 commit/push。
+
+## 2026-12-26 · 首页新用户空态纯架子 + 打开书简介排版
+
+- 首页新用户（无任何片段且无隐藏）不再显示任何空态文案（去掉 "THE FIELD IS QUIET" / 标题 / CTA），只留旋转架子与空白热敏票；全部隐藏片段时仍显示安静提示 + 恢复按钮。
+- 书架「打开的书」左页简介：字号 `clamp(14px, 1.1vw, 18px)`、行高 1.3、宽度 52%→60%（仍不压右侧小书封，小书封左缘在 71%）；`.ob-left` 改 flex 纵向，简介区自适应填充并在底部为页脚留 46px，超长内容在简介区内滚动，不再压到 DELETE BOOK 页脚。
+- 改动：`apps/web/src/pages/Home.tsx`、`apps/web/src/lib/i18n.tsx`（删除未用 key `home.capture_cta`）、`apps/web/src/styles/spec.css:3965`。验证：`tsc -b` 通过。未 commit/push。
+
+## 2026-12-26 · 首页空态去掉 "Nothing to resurface yet."
+
+- 首页空态（无片段且无隐藏）不再显示大标题 `home.empty_title`，只保留 eyebrow "THE FIELD IS QUIET" 与 "CAPTURE A FRAGMENT →" 按钮；隐藏全部片段时的 "Every fragment is resting." 保留。
+- 改动：`apps/web/src/pages/Home.tsx`、`apps/web/src/lib/i18n.tsx`（删除 en/zh 未用 key `home.empty_title`）。未 commit/push。
+
+## 2026-12-26 · 已提交并推送 GitHub
+
+- 本地 `main` 提交 `d69c90d feat: fix cover fetching, book cover colours, nav rename and capture typography`（17 文件），已推送 `origin/main`（`0b21bbb..d69c90d`）。
+- 服务器仍为 `0b21bbb`，需在腾讯云控制台执行 `bash /opt/margin/update.sh` 才会更新线上。
+
 ## 2026-12-26 · 添加书籍：换书名清空旧自动信息 + 封面按钮字号
 
 - 添加书籍面板换书名时清空上一个书名自动补全的信息：新书名查资料失败（404）→ 清空自动填入的作者/简介，再弹手动补全框（框内预填已清空）；新书名查到了但缺作者或简介 → 对应旧自动值也清空；用户手填的内容不清。

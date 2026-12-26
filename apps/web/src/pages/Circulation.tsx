@@ -153,7 +153,11 @@ export default function Circulation() {
     };
   }, [status, bookById, t, threadParam, bookParam, deckVersion]);
 
-  const records = status === 'authenticated' ? deckFragments ?? [] : previewFragments;
+  // 新用户（或未登录）牌组为空时，用示例卡片铺满版面，让人看到这一页怎么玩。
+  const demoDeck =
+    status !== 'authenticated' ||
+    (status === 'authenticated' && !loading && !error && !threadParam && !bookParam && (deckFragments?.length ?? 0) === 0);
+  const records = demoDeck ? previewFragments : deckFragments ?? [];
   const tickets = useMemo(() => records.map((fragment, index) => ({ fragment, index })), [records]);
 
   const idIndex = useMemo(() => {
@@ -344,7 +348,7 @@ export default function Circulation() {
 
   const confirmConnect = async () => {
     if (saving || !source || targets.length === 0) return;
-    if (status !== 'authenticated') {
+    if (status !== 'authenticated' || demoDeck) {
       setConnMsg({ text: t('circulation.signin_connect'), kind: 'error' });
       return;
     }
@@ -437,6 +441,7 @@ export default function Circulation() {
         : 'circulation.guide_step_3';
 
   const enterConnect = () => {
+    if (demoDeck) return;
     setMode('connect');
     setSelected(null);
     if (source === null && focusIndex !== undefined) {
@@ -501,7 +506,7 @@ export default function Circulation() {
               role="tab"
               aria-selected={mode === 'connect'}
               className={mode === 'connect' ? 'is-active' : ''}
-              disabled={status !== 'authenticated'}
+              disabled={status !== 'authenticated' || demoDeck}
               onClick={enterConnect}
             >
               {t('circulation.mode_connect')}
@@ -771,7 +776,7 @@ export default function Circulation() {
           <ArchiveFragmentDetail
             fragment={selected}
             onClose={() => setSelected(null)}
-            onDelete={status === 'authenticated' ? deleteSelectedFragment : undefined}
+            onDelete={status === 'authenticated' && !demoDeck ? deleteSelectedFragment : undefined}
           />
         )}
       </main>

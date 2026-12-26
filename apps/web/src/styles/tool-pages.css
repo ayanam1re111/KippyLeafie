@@ -110,7 +110,7 @@
 
 .tool-empty p {
   margin: 0;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 24px;
   line-height: 1.35;
 }
@@ -151,7 +151,7 @@
   outline: 0;
   background: transparent;
   color: #111111;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 27px;
   font-style: italic;
   line-height: 1.2;
@@ -215,7 +215,7 @@
 
 .search-book em {
   display: block;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 22px;
   font-style: normal;
 }
@@ -256,7 +256,7 @@
 
 .search-fragment p {
   margin: 0;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 21px;
   line-height: 1.4;
 }
@@ -292,14 +292,14 @@
 
 .settings-section h3 {
   margin: 0 0 8px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 22px;
   font-weight: 400;
 }
 
 .settings-section > p {
   margin: 0 0 18px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 18px;
   line-height: 1.45;
   color: rgba(17, 17, 17, .72);
@@ -334,7 +334,7 @@
   outline: 0;
   background: #F2F2F2;
   color: #111111;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 21px;
 }
 
@@ -434,7 +434,7 @@
 
 .settings-locale-row p {
   margin: 0;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 17px;
   color: rgba(17, 17, 17, .65);
 }

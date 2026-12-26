@@ -48,7 +48,6 @@ export default function Bookshelf() {
 
       <main className="bookshelf-spec-main">
         <header className="bookshelf-spec-heading">
-          <h1>{t('shelf.title')}</h1>
           <div className="bookshelf-spec-tools">
             <button type="button" className="quiet-action" onClick={() => setAdding(true)}>
               {t('addbook.open')}

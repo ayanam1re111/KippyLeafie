@@ -38,8 +38,10 @@
 }
 
 :root {
-  --spec-serif: 'Playfair Display', 'Bodoni Moda', 'Didot', serif;
-  --spec-mono: 'IBM Plex Mono', 'Noto Sans Mono', monospace;
+  --spec-cjk-serif: 'Songti SC', 'SimSun', 'Noto Serif SC', 'Noto Serif CJK SC', serif;
+  --spec-cjk-sans: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --spec-serif: 'Playfair Display', 'Bodoni Moda', 'Didot', var(--spec-cjk-serif);
+  --spec-mono: 'IBM Plex Mono', 'Noto Sans Mono', 'Songti SC', 'SimSun', 'Noto Serif SC', monospace;
   --spec-bg: #F2F2F2;
   --spec-ink: #111111;
   --spec-soft: #555555;
@@ -153,6 +155,11 @@ textarea {
   border-bottom: 1px solid var(--spec-ink);
 }
 
+html[lang="zh-CN"] .spec-nav-link {
+  font-family: 'Songti SC', 'SimSun', Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+}
+
 .spec-header-tools {
   display: flex;
   align-items: center;
@@ -215,6 +222,10 @@ textarea {
   pointer-events: auto;
 }
 
+html[lang="zh-CN"] .hero-title-text {
+  font-weight: 700;
+}
+
 .spec-print-batch {
   position: absolute;
   right: 4%;
@@ -255,7 +266,7 @@ textarea {
   z-index: 20;
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
+  justify-content: flex-end;
   pointer-events: none;
 }
 
@@ -1507,7 +1518,7 @@ textarea {
 }
 
 .capture-hero p {
-  margin: 18px 0 0;
+  margin: 0;
   font-family: var(--spec-mono);
   font-size: 14px;
   font-weight: 500;
@@ -1525,9 +1536,9 @@ textarea {
 .capture-portrait {
   position: absolute;
   left: 0;
-  top: 190px;
-  width: 300px;
-  height: 430px;
+  top: 64px;
+  width: 320px;
+  height: 580px;
 }
 
 .capture-portrait .dither-veil {
@@ -1692,7 +1703,7 @@ textarea {
 }
 
 .capture-quote-box,
-.capture-note-row textarea {
+.capture-note-box {
   border: 1px solid #D5D0D4;
   border-radius: 5px;
   background: #F2EFF2;
@@ -1704,6 +1715,11 @@ textarea {
   padding: 13px 16px 13px 40px;
 }
 
+.capture-note-box {
+  min-height: 136px;
+  padding: 13px 16px;
+}
+
 .capture-quote-box span {
   position: absolute;
   left: 14px;
@@ -1713,7 +1729,7 @@ textarea {
 }
 
 .capture-quote-box textarea,
-.capture-note-row textarea {
+.capture-note-box textarea {
   width: 100%;
   border: 0;
   outline: 0;
@@ -1726,7 +1742,7 @@ textarea {
 }
 
 .capture-quote-box textarea { min-height: 42px; }
-.capture-note-row textarea { min-height: 104px; padding: 16px; }
+.capture-note-box textarea { min-height: 104px; }
 .capture-note-row { padding-bottom: 76px; }
 
 .capture-toolbar {
@@ -2427,7 +2443,7 @@ textarea {
   resize: none;
   background: #F2EFF2;
   color: #111111;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 21px;
   line-height: 1.35;
 }
@@ -2476,7 +2492,7 @@ textarea {
 .margin-ai-answer > p {
   margin: 20px 0 18px;
   max-width: 92%;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 25px;
   line-height: 1.38;
 }
@@ -2665,7 +2681,7 @@ textarea {
   border-radius: 7px;
   background: #F2EFF2;
   color: #111111;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 24px;
   line-height: 1.38;
 }
@@ -2704,7 +2720,7 @@ textarea {
   resize: none;
   background: #F2EFF2;
   color: #111111;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 22px;
   line-height: 1.3;
 }
@@ -2807,7 +2823,7 @@ textarea {
 
 .margin-ai-history button span {
   white-space: pre-line;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 20px;
   line-height: 1.05;
 }
@@ -2897,7 +2913,7 @@ textarea {
 
 .margin-ai-empty p {
   margin: 0;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 22px;
   line-height: 1.4;
 }
@@ -2937,7 +2953,7 @@ textarea {
 
 .margin-ai-notice p {
   margin: 0;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 19px;
   line-height: 1.4;
   color: #4a444a;
@@ -2997,7 +3013,7 @@ textarea {
 }
 
 .ai-citation span {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 16px;
   line-height: 1.3;
 }
@@ -3333,7 +3349,7 @@ textarea {
 
 .ob-description p {
   margin: 0 0 18px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: clamp(18px, 1.55vw, 27px);
   line-height: 1.38;
 }
@@ -3435,7 +3451,7 @@ textarea {
 }
 
 .ob-chronology-head em {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 24px;
   color: rgba(17,17,17,.72);
 }
@@ -3497,7 +3513,7 @@ textarea {
 
 .ob-thought-main p {
   margin: 0;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: clamp(20px, 1.8vw, 31px);
   line-height: 1.18;
 }
@@ -3543,7 +3559,7 @@ textarea {
 
 .ob-empty p {
   max-width: 320px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 26px;
   line-height: 1.2;
 }
@@ -3747,7 +3763,7 @@ textarea {
 
 .echo-empty p {
   margin: 16px 0 0;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: clamp(32px, 3vw, 52px);
   font-style: italic;
   line-height: 1;
@@ -3778,7 +3794,7 @@ textarea {
 
 .echo-copy > p {
   margin: 0;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: clamp(27px, 2.15vw, 40px);
   line-height: 1.24;
   letter-spacing: -.01em;
@@ -3904,7 +3920,7 @@ textarea {
   resize: none;
   background: transparent;
   color: #111111;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 27px;
   font-style: italic;
   line-height: 1.2;
@@ -3950,6 +3966,42 @@ textarea {
 
 
 
+/* Capture page typography:
+   EN — Latin follows the Bookshelf tools face (Bricolage), CJK falls back to sans
+   ZH — follows the open-book pairing: Songti body, serif italic titles, Cormorant accent lines */
+html:not([lang="zh-CN"]) .capture-editor-main,
+html:not([lang="zh-CN"]) .capture-editor-main * {
+  font-family: 'IBM Plex Mono', 'Noto Sans Mono', 'Songti SC', 'SimSun', 'Noto Serif SC', serif !important;
+}
+
+/* Recent-capture cards: keep the English text at regular weight (Bricolage Medium reads too heavy next to Songti) */
+html:not([lang="zh-CN"]) .capture-editor-main .capture-recent-card time,
+html:not([lang="zh-CN"]) .capture-editor-main .capture-recent-card span,
+html:not([lang="zh-CN"]) .capture-editor-main .capture-recent-card strong {
+  font-weight: 400;
+}
+
+html[lang="zh-CN"] .capture-editor-main .capture-hero p {
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
+  font-size: 17px;
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: .04em;
+  color: rgba(23,22,21,.62);
+}
+
+html[lang="zh-CN"] .capture-editor-main .capture-panel-head strong,
+html[lang="zh-CN"] .capture-editor-main .capture-book-panel h2,
+html[lang="zh-CN"] .capture-editor-main .capture-book-panel h3,
+html[lang="zh-CN"] .capture-editor-main .capture-recents header strong,
+html[lang="zh-CN"] .capture-editor-main .capture-save-button {
+  font-family: 'Bodoni Moda', var(--spec-serif);
+  font-weight: 600;
+  font-style: italic;
+  letter-spacing: -.01em;
+  text-transform: none;
+}
+
 /* Capture / open-book / home refinements */
 .ob-meta-plate {
   width: 58%;
@@ -3957,14 +4009,28 @@ textarea {
 }
 
 .ob-cover-plate {
-  right: 7%;
-  top: 32%;
-  width: 22%;
+  float: right;
+  position: relative;
+  right: auto;
+  top: auto;
+  width: 25%;
+  margin: 4px 0 14px 18px;
+}
+
+.ob-left {
+  display: flex;
+  flex-direction: column;
 }
 
 .ob-description {
-  width: 52%;
+  width: 100%;
   margin-top: 4%;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-bottom: 46px;
+  overflow-y: auto;
+  padding-right: 8px;
+  scrollbar-width: thin;
 }
 
 
@@ -3979,7 +4045,7 @@ textarea {
 .ob-thought-main strong,
 .ob-empty span,
 .ob-empty p {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   letter-spacing: .01em;
 }
 
@@ -3996,9 +4062,12 @@ textarea {
 }
 
 .ob-meta-plate span {
-  font-size: 15px;
-  font-style: italic;
-  text-transform: none;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
   color: rgba(17,17,17,.58);
 }
 
@@ -4009,9 +4078,11 @@ textarea {
 }
 
 .ob-description p {
-  font-family: 'Cormorant Garamond', serif;
-  font-size: clamp(17px, 1.35vw, 23px);
-  line-height: 1.22;
+  font-family: var(--spec-mono);
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: .02em;
+  line-height: 1.7;
 }
 
 .ob-page-foot,
@@ -4026,7 +4097,7 @@ textarea {
 }
 
 .ob-chronology-head span {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 24px;
   font-style: italic;
   letter-spacing: .03em;
@@ -4034,7 +4105,7 @@ textarea {
 }
 
 .ob-chronology-head em {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 30px;
 }
 
@@ -4043,10 +4114,14 @@ textarea {
   font-weight: 500;
 }
 
-.ob-thought-main p {
-  font-family: 'Cormorant Garamond', serif;
-  font-size: clamp(20px, 1.65vw, 30px);
-  line-height: 1.16;
+.ob-thought-main p,
+.ob-thought-main .ob-thought-excerpt {
+  font-family: var(--spec-mono);
+  font-style: normal;
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: .02em;
+  line-height: 1.7;
 }
 
 .ob-thought-open {
@@ -4056,8 +4131,12 @@ textarea {
 }
 
 .ob-empty span {
-  font-size: 16px;
-  font-style: italic;
+  font-family: var(--spec-mono);
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: .04em;
+  color: rgba(17,17,17,.58);
 }
 
 .ob-empty p {
@@ -4214,7 +4293,7 @@ textarea {
   overflow: hidden;
   padding-top: 7px;
   border-top: 1px dashed currentColor;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 14px;
   font-style: italic;
   line-height: 1.2;
@@ -4387,7 +4466,7 @@ textarea {
   overflow: hidden;
   padding-top: 6px;
   border-top: 1px dashed currentColor;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 13px;
   font-style: italic;
   line-height: 1.2;
@@ -4537,7 +4616,7 @@ textarea {
   overflow: hidden;
   padding-top: 6px;
   border-top: 1px dashed currentColor;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 12px;
   font-style: italic;
   line-height: 1.15;
@@ -5287,7 +5366,7 @@ textarea {
   overflow: hidden;
   padding-top: 6px;
   border-top: 1px dashed currentColor;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', var(--spec-cjk-serif);
   font-size: 11px;
   font-style: italic;
   line-height: 1.2;
