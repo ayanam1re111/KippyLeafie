@@ -1,6 +1,36 @@
 # MARGIN 项目状态
 
-最后更新：2026-12-20
+最后更新：2026-12-26
+
+## 2026-12-26 · 腾讯云轻量服务器首次上线（IP 直连 HTTP）
+
+- 服务器：腾讯云轻量 2核2G3M 上海，Ubuntu 24.04.4 LTS，公网 IP `43.143.38.59`，用户 `ubuntu`（已带 2G swap）。通过 OrcaTerm skill 远程操作；Docker CE 29.10.2 + Compose v5.8.1 已安装，配置了 `mirror.ccs.tencentyun.com` 镜像加速。
+- `/opt/margin` 由 GitHub main `e970172` 克隆，并在服务器上补齐本地未提交的部署文件（`compose.prod.yaml` 暂不含 Caddy、web 直接映射 80 端口；修改后的 `apps/web/nginx.conf`；生成的 `.env` 含随机 DB 密码；LLM 配置留空、AI 显示未配置）。
+- 服务器侧必要修补：`services/api/requirements.txt` 补 `httpx==0.28.1`（原遗漏导致生产镜像启动失败，本地已同步修改）；`services/api/Dockerfile` pip 改用腾讯 PyPI 镜像（国内直连 pythonhosted 超时）。构建与 3 个容器（postgres/api/web）均 healthy。
+- 验证：`http://43.143.38.59/` 200、`/healthz` 200、`/api/v1/health/ready` 200；首页 HTML 正常返回。当前为 **HTTP 明文 + IP 访问**，`KIPPY_COOKIE_SECURE=false`，仅适合个人测试；注册首个账号由 K 在浏览器完成。
+- 待办（K）：浏览器打开 `http://43.143.38.59` 注册账号验证登录；需要 AI 时在服务器 `/opt/margin/.env` 填 `KIPPY_LLM_PROVIDER=deepseek`、`KIPPY_LLM_API_KEY` 后重启 api；域名+ICP 备案完成后切换回 Caddy HTTPS（`KIPPY_COOKIE_SECURE=true`、`KIPPY_CORS_ORIGINS=https://域名`），并替换 `http://43.143.38.59` CORS。本地新增/修改文件（部署配置、`requirements.txt`、V4 S0 文档等）尚未 commit/push，由 K 决定何时提交。
+- 已确认服务器 TAT agent（控制台「执行命令」）为 active，可作为图形化更新入口；但全自动更新脚本 `/opt/margin/update.sh` 尚未创建，需先由 K 提交并推送本地改动（并把服务器 Dockerfile 的腾讯 pip 镜像同步提交），再整理服务器差异（临时 IP 版 compose 改为不跟踪的 override）后建立脚本。
+
+## 2026-12-24 · 评测候选出处清单（人工核对前）
+
+- 新增 `eval/candidate_sources.md`：为 `PROVENANCE` 10 条与 `COMPARISON` 12 条逐条列出候选来源、DOI/链接、来源类型、核对要点和未核对状态；其余 38 条不需要外部出处（fixture/自写材料）。全部条目标记“待人工核对”，没有把搜索线索当作已验证事实。
+- `eval/README.md` 已链接该清单。未修改 `cases.jsonl` 与业务代码，未执行 git 写操作。
+
+## 2026-12-24 · 个人生产部署配置准备
+
+- 按 K 决定（个人使用、无现成服务器/域名、大陆节点）新增生产部署配置：`compose.prod.yaml`（仅暴露 80/443，Postgres/API 不对外，增加持久化 `media-data` 卷、通过 `env_file` 传入 LLM 等配置、Caddy 自动 HTTPS）、`Caddyfile`、`.env.production.example`、`docs/DEPLOYMENT.md`（含云服务器/域名/ICP 备案/安全组/备份/更新回滚/Key 放置说明）。
+- `apps/web/nginx.conf`：补充 `client_max_body_size 12m`、`proxy_http_version 1.1`、关闭 `/api/` 代理缓冲并延长读取超时，避免封面上传失败与 SSE 流式被缓冲。
+- `.gitignore`：放行 `.env.production.example` 模板，真实 `.env` 仍被忽略。
+- 校验：`docker compose -f compose.prod.yaml --env-file .env.production.example config --quiet` 通过。未改动业务代码，未启动服务，未执行 git 写操作；需 K 人工完成云服务器/域名购买、ICP 备案、DNS、安全组与服务器 `.env` 填写，步骤见 `docs/DEPLOYMENT.md`。
+
+## 2026-12-23 · V4 S0 基线审计（本地 Web 基线已复验，外部依赖待授权）
+
+- 在 main e970172 上应用 `MARGIN_V4_S0.patch` 到本地工作树：加入 V4 文档、基线、ADR、微信外部依赖记录、配置占位和固定 60 条评测任务；未修改业务代码/迁移，未 commit/push/deploy。
+- 静态检查通过：Web lint / 12 Vitest / build；API Ruff / 72 pytest / Alembic 单 head `20261219_0003`；`eval/validate_cases.py` 60 条通过；`docker compose config --quiet` 通过；`.env.example` 可被 Settings 加载。
+- 本地隔离 PostgreSQL 测试库 `margin_v4_s0_verify` 从空库迁移到 head 通过（12 张表 + vector 扩展），seed demo 成功；经 Vite 代理的 /health/live、/health/ready、login、me、无书名 capture、fragments/search/deck/conversations 均通过；测试库与临时进程已清理。现有 `kippyleafie` 用户库未改动（只读确认版本 `20261207_0002`）。
+- Playwright 1.63.0 smoke 本地结果 21/22：唯一失败为 `desktop: no page errors` 受 `/favicon.ico` 404 影响（仓库无 favicon，非业务功能阻断，记录为小问题）。
+- 真实 LLM/search/fetch/OCR 与微信回调仍阻塞（缺授权账号/供应商/预算）；S0 本地 Web 基线通过，但整体 Gate 待外部依赖，不得宣称外部能力已完成。详见 [基线审计与本地复验](docs/v4/baseline.md)、[ADR 0003](docs/adr/0003-v4-reading-exploration-baseline.md)、[微信能力记录](docs/v4/wechat-readiness.md)、[评测说明](eval/README.md)。
+- 安全提醒：基线文档和种子脚本中有疑似数据库密码示例，需核对及必要时轮换；本补丁不复制密码、不重写历史。
 
 ## 当前阶段（最新）
 
